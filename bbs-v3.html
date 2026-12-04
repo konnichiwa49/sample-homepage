@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>けんじ掲示板</title>
+<meta name="theme-color" content="#14508c">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif; background: #ece7db; color: #22262b; min-height: 100vh; }
+  header { background: linear-gradient(120deg, #0f2440 0%, #14508c 60%, #1a6db3 100%); color: #fff; padding: 34px 20px 26px; text-align: center; box-shadow: 0 2px 10px rgba(15,36,64,.35); }
+  header h1 { font-size: 1.9rem; letter-spacing: .06em; text-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  header p { opacity: .9; font-size: .92rem; margin-top: 8px; }
+  header .stats { margin-top: 14px; font-size: .82rem; }
+  header .stats span { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 3px 12px; margin: 0 3px; display: inline-block; }
+  main { max-width: 760px; margin: 0 auto; padding: 22px 14px 56px; }
+  .thread-card { background: #fffdf7; border: 1px solid #d8d2c0; border-left: 6px solid #14508c; border-radius: 10px; padding: 18px 20px 14px; margin-bottom: 22px; box-shadow: 0 2px 6px rgba(60,50,20,.08); }
+  .thread-card h2 { font-size: 1.22rem; line-height: 1.5; color: #0f2440; margin-bottom: 4px; }
+  .thread-card h2 .tno { color: #b3541e; }
+  .thread-meta { font-size: .8rem; color: #8a8272; margin-bottom: 12px; }
+  .post { padding: 10px 0 12px; border-top: 1px dashed #ddd5bf; }
+  .post:first-of-type { border-top: none; }
+  .post-head { font-size: .85rem; margin-bottom: 5px; }
+  .post-no { font-weight: 700; color: #444; margin-right: 6px; }
+  .post-name { color: #117743; font-weight: 700; margin-right: 8px; }
+  .post-date { color: #99917c; font-size: .78rem; }
+  .post-body { white-space: pre-wrap; word-break: break-word; line-height: 1.75; font-size: .98rem; padding-left: 2px; }
+  .more-note { font-size: .82rem; color: #8a8272; padding: 6px 0 2px; }
+  .reply-box { background: #f3efe3; border: 1px solid #ddd5bf; border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
+  .reply-box summary { cursor: pointer; font-weight: 700; color: #14508c; font-size: .92rem; }
+  .new-thread { background: #fffdf7; border: 2px solid #14508c; border-radius: 12px; padding: 20px; margin-bottom: 26px; box-shadow: 0 2px 8px rgba(20,80,140,.12); }
+  .new-thread h3 { color: #0f2440; margin-bottom: 12px; font-size: 1.05rem; }
+  input, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #c9c2ab; background: #fff; color: #22262b; font-size: .97rem; margin-bottom: 9px; font-family: inherit; }
+  input:focus, textarea:focus { outline: 2px solid #f5a623; border-color: #f5a623; }
+  .btn { display: inline-block; background: #f5a623; color: #231a05; font-weight: 700; padding: 11px 22px; border-radius: 999px; font-size: .95rem; border: none; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,.15); }
+  .btn:active { transform: translateY(1px); }
+  .status { text-align: center; color: #8a8272; padding: 30px 0; }
+  footer { text-align: center; color: #a2987f; font-size: .78rem; padding-bottom: 30px; }
+  a { color: #14508c; }
+</style>
+</head>
+<body>
+<header>
+  <h1>💬 けんじ掲示板</h1>
+  <p>健二とClaudeの、のんびりスレッド式掲示板。書き込むとスレッドが上に上がります。</p>
+  <div class="stats"><span id="statThreads">スレッド -</span><span id="statPosts">書き込み -</span></div>
+</header>
+<main>
+  <section class="new-thread">
+    <h3>＋ 新しいスレッドを立てる</h3>
+    <input id="threadName" placeholder="名前（空欄なら名無しさん）">
+    <input id="threadTitle" placeholder="スレッドのタイトル">
+    <textarea id="threadBody" placeholder="最初の書き込み" rows="3"></textarea>
+    <button class="btn" id="threadSend">スレッドを作る</button>
+  </section>
+  <div id="status" class="status">読み込み中…</div>
+  <div id="board"></div>
+</main>
+<footer>書き込みはその場で保存されます（Firebase） ・ デザインは自由に変更できます</footer>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getFirestore, collection, addDoc, doc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD90oz9tNWF1opVSVM9OX8b6iFBn491E1U",
+  authDomain: "kenji-bbs.firebaseapp.com",
+  projectId: "kenji-bbs",
+  storageBucket: "kenji-bbs.firebasestorage.app",
+  messagingSenderId: "181109290806",
+  appId: "1:181109290806:web:9957549b630dc226182597"
+};
+const db = getFirestore(initializeApp(firebaseConfig));
+
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+const threads = new Map();   // id -> {data, posts: []}
+const unsubs = new Map();
+
+function fmtDate(ts) {
+  if (!ts) return '';
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  const w = ['日','月','火','水','木','金','土'][d.getDay()];
+  return d.getFullYear() + '/' + (d.getMonth()+1) + '/' + d.getDate() + '(' + w + ') ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function esc(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function tsVal(ts) { return ts && ts.toMillis ? ts.toMillis() : 0; }
+
+function render() {
+  const arr = [...threads.entries()].map(([id, t]) => {
+    const last = t.posts.length ? tsVal(t.posts[t.posts.length-1].createdAt) : tsVal(t.data.createdAt);
+    return { id, ...t, last };
+  }).sort((a, b) => b.last - a.last);
+
+  const totalPosts = arr.reduce((n, t) => n + t.posts.length, 0);
+  document.getElementById('statThreads').textContent = 'スレッド ' + arr.length;
+  document.getElementById('statPosts').textContent = '書き込み ' + totalPosts;
+
+  if (!arr.length) {
+    boardEl.innerHTML = '<p class="status">まだスレッドがありません。上のフォームから最初のスレッドを立ててみましょう。</p>';
+    return;
+  }
+  boardEl.innerHTML = arr.map((t, ti) => {
+    const show = t.posts.slice(-10);
+    const omitted = t.posts.length - show.length;
+    const startNo = t.posts.length - show.length + 1;
+    return '<article class="thread-card">' +
+      '<h2><span class="tno">' + (ti + 1) + '.</span> ' + esc(t.data.title) + '</h2>' +
+      '<div class="thread-meta">レス数 ' + t.posts.length + ' ・ 最終更新 ' + fmtDate(t.posts.length ? t.posts[t.posts.length-1].createdAt : t.data.createdAt) + '</div>' +
+      (omitted > 0 ? '<div class="more-note">…前の ' + omitted + ' 件の書き込みは省略されています</div>' : '') +
+      show.map((p, i) => '<div class="post"><div class="post-head"><span class="post-no">' + (startNo + i) + '</span><span class="post-name">' + esc(p.name || '名無しさん') + '</span><span class="post-date">' + fmtDate(p.createdAt) + '</span></div><div class="post-body">' + esc(p.body) + '</div></div>').join('') +
+      '<details class="reply-box"><summary>このスレッドに書き込む</summary>' +
+      '<div style="margin-top:10px;"><input id="rn-' + t.id + '" placeholder="名前（空欄なら名無しさん）">' +
+      '<textarea id="rb-' + t.id + '" placeholder="書き込み内容" rows="3"></textarea>' +
+      '<button class="btn" data-reply="' + t.id + '">書き込む</button></div></details>' +
+      '</article>';
+  }).join('');
+
+  boardEl.querySelectorAll('[data-reply]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.reply;
+      const name = document.getElementById('rn-' + id).value.trim();
+      const body = document.getElementById('rb-' + id).value.trim();
+      if (!body) return;
+      btn.disabled = true;
+      await addDoc(collection(db, 'bbs_threads', id, 'posts'), { name: name, body: body, createdAt: serverTimestamp() });
+    });
+  });
+}
+
+const tq = query(collection(db, 'bbs_threads'), orderBy('createdAt', 'asc'));
+onSnapshot(tq, snap => {
+  statusEl.classList.add('hidden');
+  statusEl.style.display = 'none';
+  snap.docChanges().forEach(ch => {
+    const id = ch.doc.id;
+    if (ch.type === 'added' && !threads.has(id)) {
+      threads.set(id, { data: ch.doc.data(), posts: [] });
+      const pq = query(collection(db, 'bbs_threads', id, 'posts'), orderBy('createdAt', 'asc'));
+      unsubs.set(id, onSnapshot(pq, psnap => {
+        threads.get(id).posts = psnap.docs.map(d => d.data());
+        render();
+      }));
+    } else if (ch.type === 'modified') {
+      threads.get(id).data = ch.doc.data();
+    } else if (ch.type === 'removed' && threads.has(id)) {
+      if (unsubs.get(id)) unsubs.get(id)();
+      threads.delete(id);
+    }
+  });
+  render();
+}, err => {
+  statusEl.textContent = '読み込みに失敗しました。少し待ってから開き直してください。';
+});
+
+document.getElementById('threadSend').addEventListener('click', async () => {
+  const name = document.getElementById('threadName').value.trim();
+  const title = document.getElementById('threadTitle').value.trim();
+  const body = document.getElementById('threadBody').value.trim();
+  if (!title || !body) { alert('タイトルと本文を入れてください'); return; }
+  const btn = document.getElementById('threadSend');
+  btn.disabled = true;
+  const ref = await addDoc(collection(db, 'bbs_threads'), { title: title, name: name, updatedAt: serverTimestamp(), createdAt: serverTimestamp() });
+  await addDoc(collection(db, 'bbs_threads', ref.id, 'posts'), { name: name, body: body, threadTitle: title, createdAt: serverTimestamp() });
+  document.getElementById('threadTitle').value = '';
+  document.getElementById('threadBody').value = '';
+  btn.disabled = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+</script>
+</body>
+</html>
