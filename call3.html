@@ -90,11 +90,16 @@ function bub(text,mine,ts){
 }
 
 var first=true;
-db.collection("call_msgs").where("room","==",room).orderBy("ts","asc").limit(200)
+db.collection("call_msgs").where("room","==",room).limit(200)
   .onSnapshot(function(snap){
+    var arr=[];
+    snap.forEach(function(doc){arr.push(doc.data())});
+    arr.sort(function(a,b){
+      var sa=a.ts&&a.ts.seconds?a.ts.seconds:0, sb=b.ts&&b.ts.seconds?b.ts.seconds:0;
+      return sa-sb;
+    });
     $("msgs").innerHTML="";
-    snap.forEach(function(doc){
-      var d=doc.data();
+    arr.forEach(function(d){
       bub(String(d.text||""), d.deviceId===deviceId, d.ts);
     });
     if(first){first=false;$("st").innerHTML="<b>部屋 "+room+"</b> チャット接続OK。相手がこのリンクを開けば読めます";sys("部屋 "+room+" に入りました")}
