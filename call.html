@@ -71,7 +71,7 @@ time{font-size:10.5px;color:var(--mu);flex:none;padding-bottom:3px}
 <script>
 (function(){
 "use strict";
-var S={me:false,pc:false,link:false,mic:true,t0:0,last:"",stream:null,slot:0};
+var S={me:false,pc:false,link:false,mic:true,spk:true,t0:0,last:"",stream:null,slot:0};
 var $=function(i){return document.getElementById(i)};
 var peer,conn,mc,outbox=[],wake=null,room=getRoom();
 var audio=new Audio();audio.autoplay=true;audio.setAttribute("playsinline","");
@@ -137,9 +137,21 @@ function onData(d){
 }
 
 /* ===== 通話(音声) ===== */
+function applySink(silent){
+  if(typeof audio.setSinkId!=="function"){if(!silent)toast("この環境ではスピーカー切替に未対応です");return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
+  navigator.mediaDevices.enumerateDevices().then(function(ds){
+    var outs=ds.filter(function(d){return d.kind==="audiooutput"});
+    if(!outs.length)return;
+    var pick=null;
+    if(S.spk){pick=outs.filter(function(d){return /speaker|スピーカー/i.test(d.label)})[0]||outs[outs.length-1]}
+    else{pick=outs.filter(function(d){return /earpiece|受話|phone/i.test(d.label)})[0]||outs[0]}
+    if(pick)audio.setSinkId(pick.deviceId).then(function(){if(!silent)toast(S.spk?"スピーカーON":"受話器モード")},function(){if(!silent)toast("切替できませんでした")});
+  }).catch(function(){});
+}
 function useCall(c){
   mc=c;
-  c.on("stream",function(s){audio.srcObject=s;audio.play().catch(function(){})});
+  c.on("stream",function(s){audio.srcObject=s;audio.play().catch(function(){});applySink(true)});
   c.on("close",function(){if(mc===c){mc=null;audio.srcObject=null}});
 }
 function maybeCall(){
@@ -188,6 +200,7 @@ function paint(){
   c.innerHTML='<div class="top">'+
     slot("🐻",S.me,false,true,false,S.me&&!S.mic)+'<div class="mid"></div>'+slot("🐰",S.pc,S.me&&!S.pc&&S.link,S.link,false,false)+
     '<button class="ib'+(S.mic?'':' off')+'" data-a="mic" aria-label="マイク">'+(S.mic?'🎤':'🔇')+'</button>'+
+    '<button class="ib'+(S.spk?'':' off')+'" data-a="spk" aria-label="スピーカー">'+(S.spk?'🔊':'📞')+'</button>'+
     '<button class="ib" data-a="inv" aria-label="招待リンク">🔗</button>'+
     (S.me?'<button id="cb" class="end" data-a="leave">退出</button>':'<button id="cb" data-a="join">'+(S.pc?'参加':'発信')+'</button>')+
     '</div><div id="st">'+s+(S.t0?' <span id="tm"></span>':'')+'</div>';
@@ -223,6 +236,7 @@ document.addEventListener("click",function(e){
   var a=e.target.closest("[data-a]");if(!a)return;var k=a.dataset.a;
   if(k==="join")join();else if(k==="leave")leave();else if(k==="inv")invite();
   else if(k==="mic"){S.mic=!S.mic;if(S.stream)S.stream.getAudioTracks()[0].enabled=S.mic;toast(S.mic?"マイクON":"ミュート中");paint()}
+  else if(k==="spk"){S.spk=!S.spk;applySink(false);paint()}
 });
 var vv=window.visualViewport;
 if(vv)vv.addEventListener("resize",function(){$("app").style.height=vv.height+"px";window.scrollTo(0,0);down()});
