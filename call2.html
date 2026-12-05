@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>通話チャット</title>
+<meta name="theme-color" content="#fff3f8">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--tx:#3b3350;--mu:#9a90b3;--pk:#ff7eb0;--pk2:#ffd3e6;--lv:#b9a6ff;--lv2:#ece6ff;--mt:#46d9a8;--mt2:#d5f8ea;--ng:#ff6b81;--card:#fff;--sh:0 6px 20px rgba(160,120,200,.18);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;color:var(--tx);font-family:"Zen Maru Gothic",system-ui,"Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;background:linear-gradient(170deg,#fff3f8,#f1ecff 60%,#e7f4ff)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+#app{height:100%;display:flex;flex-direction:column}
+#call{margin:10px 10px 0;padding:10px 12px;background:var(--card);border-radius:26px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:8px;transition:background .4s}
+#call.on{background:linear-gradient(120deg,#fff,#fff0f7 50%,#efe9ff)}
+.top{display:flex;align-items:center;gap:8px}
+.slot{width:62px;display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}
+.av{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font-size:27px;background:var(--lv2);border:3px dashed #d8cffa;filter:grayscale(.9);opacity:.6;transition:.3s;position:relative}
+.slot.in .av{filter:none;opacity:1;border:3px solid var(--mt);background:var(--mt2);box-shadow:0 0 0 4px rgba(70,217,168,.2)}
+.slot.ring .av{filter:none;opacity:1;border:3px solid var(--pk);background:var(--pk2);animation:pu 1.2s infinite}
+.slot.chat .av{filter:none;opacity:1;border:3px solid var(--lv)}
+.slot.say .av{transform:scale(1.08)}
+@keyframes pu{0%{box-shadow:0 0 0 0 rgba(255,126,176,.55)}100%{box-shadow:0 0 0 13px rgba(255,126,176,0)}}
+.badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--lv2);color:var(--mu);white-space:nowrap}
+.slot.in .badge{background:var(--mt);color:#fff}
+.slot.ring .badge{background:var(--pk);color:#fff}
+.slot.chat .badge{background:var(--lv);color:#fff}
+.mk{position:absolute;right:-5px;bottom:-3px;width:20px;height:20px;border-radius:50%;background:var(--ng);color:#fff;font-size:11px;display:grid;place-items:center;font-style:normal}
+.mid{flex:1;min-width:6px;height:4px;border-radius:4px;background:repeating-linear-gradient(90deg,#d8cffa 0 6px,transparent 6px 12px);margin-bottom:22px}
+#call.on .mid{background:linear-gradient(90deg,var(--mt),var(--pk));animation:fl 1.6s linear infinite;background-size:200% 100%}
+@keyframes fl{to{background-position:-200% 0}}
+.ib{width:40px;height:40px;border-radius:50%;background:var(--lv2);font-size:18px;flex:none;display:grid;place-items:center;margin-bottom:20px}
+.ib.off{background:var(--pk2)}
+#cb{height:40px;padding:0 15px;border-radius:20px;background:var(--mt);color:#fff;font-weight:700;font-size:14px;flex:none;margin-bottom:20px;box-shadow:0 4px 10px rgba(70,217,168,.4)}
+#cb.end{background:var(--ng);box-shadow:0 4px 10px rgba(255,107,129,.4)}
+#st{font-size:13px;color:var(--mu);text-align:center;font-weight:500;font-variant-numeric:tabular-nums}
+#st b{color:var(--tx)}
+#msgs{flex:1;overflow-y:auto;padding:14px 12px 8px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+#msgs>:first-child{margin-top:auto}
+.r{display:flex;align-items:flex-end;gap:6px}
+.r.me{flex-direction:row-reverse}
+.r+.r.same{margin-top:-8px}
+.pa{width:30px;height:30px;border-radius:50%;background:var(--lv2);display:grid;place-items:center;font-size:17px;flex:none}
+.pa.h{visibility:hidden}
+.b{max-width:76%;padding:10px 14px;font-size:16px;line-height:1.55;white-space:pre-wrap;word-break:break-word;border-radius:20px;background:#fff;box-shadow:0 2px 8px rgba(160,120,200,.14);border-bottom-left-radius:6px}
+.me .b{background:var(--pk2);border-radius:20px;border-bottom-right-radius:6px;box-shadow:0 2px 8px rgba(255,126,176,.2)}
+.r.same .b{border-bottom-left-radius:20px}.r.me.same .b{border-bottom-right-radius:20px}
+time{font-size:10.5px;color:var(--mu);flex:none;padding-bottom:3px}
+.sys{align-self:center;font-size:12px;font-weight:500;color:var(--mu);background:rgba(255,255,255,.75);padding:5px 14px;border-radius:14px}
+.typing{display:flex;gap:5px;padding:13px 16px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--lv);animation:bl 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bl{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+#cmp{display:flex;align-items:flex-end;gap:8px;margin:4px 10px 10px;padding:6px 6px 6px 16px;background:#fff;border-radius:28px;box-shadow:var(--sh)}
+#inp{flex:1;resize:none;border:0;background:none;color:var(--tx);padding:9px 0;font:inherit;font-size:16px;line-height:1.45;max-height:130px;min-height:40px;outline:none}
+#inp::placeholder{color:#c3bad8}
+#snd{width:44px;height:44px;border-radius:50%;background:#e9e3f7;color:#fff;font-size:19px;flex:none;transition:.2s}
+#snd.ok{background:linear-gradient(135deg,var(--pk),var(--lv));box-shadow:0 4px 10px rgba(255,126,176,.4)}
+#toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--tx);color:#fff;padding:8px 16px;border-radius:16px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+#toast.show{opacity:1}
+.hd{display:flex;align-items:center;gap:8px;min-height:34px}
+.hd #st{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{width:34px;height:34px;border-radius:50%;background:var(--lv2);font-size:22px;font-weight:700;display:grid;place-items:center;flex:none;line-height:1;padding-bottom:4px}
+#call.fold{padding:8px 10px}#call.fold .top{display:none}
+.mini{display:flex;gap:4px;font-size:20px}.mini span{opacity:.3;filter:grayscale(1)}.mini span.on{opacity:1;filter:none}
+#menu{position:fixed;right:14px;top:70px;background:#fff;border-radius:22px;box-shadow:0 12px 32px rgba(120,80,180,.32);padding:8px;display:none;flex-direction:column;min-width:220px;z-index:20}
+#menu.open{display:flex}
+#menu button{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:14px;font-size:15px;font-weight:500;text-align:left}
+#menu button:active{background:var(--lv2)}
+#menu .dg{color:var(--ng);font-weight:700}
+#sheet{position:fixed;inset:0;display:none;z-index:30;background:rgba(59,51,80,.38);align-items:flex-end}
+#sheet.open{display:flex}
+#sh{width:100%;max-height:80%;overflow-y:auto;background:#fff;border-radius:28px 28px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
+#sh h3{margin:0;font-size:18px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;font-weight:500}
+.row small{display:block;color:var(--mu);font-size:12px;margin-top:2px;font-weight:400}
+.sw{width:50px;height:30px;border-radius:15px;background:#e4def5;position:relative;flex:none;transition:.2s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
+.sw[aria-pressed="true"]{background:var(--pk)}.sw[aria-pressed="true"]::after{left:23px}
+.btn{padding:14px;border-radius:16px;background:var(--lv2);font-weight:700;font-size:15px;text-align:center;width:100%}
+.btn.pri{background:linear-gradient(135deg,var(--pk),var(--lv));color:#fff}
+#log{margin:0;font:11px/1.5 ui-monospace,monospace;background:#f6f3ff;border-radius:12px;padding:10px;max-height:30vh;overflow:auto;white-space:pre-wrap;word-break:break-all;color:var(--mu)}
+#force{position:fixed;inset:0;display:none;z-index:50;background:linear-gradient(160deg,#ff5d7c,#ff9a6b);color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;animation:fb .5s infinite alternate}
+#force.open{display:flex}
+@keyframes fb{to{filter:brightness(1.3)}}
+#force .big{font-size:90px}#force h2{margin:0;font-size:28px}
+#force button{padding:22px 64px;border-radius:44px;background:#fff;color:#e0305a;font-size:24px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="call"></div>
+  <div id="msgs"></div>
+  <div id="cmp"><textarea id="inp" rows="1" enterkeyhint="send" placeholder="メッセージを入力"></textarea><button id="snd" aria-label="送信">➤</button></div>
+</div>
+<div id="toast"></div>
+<div id="menu"></div>
+<div id="sheet"><div id="sh"></div></div>
+<div id="force"><div class="big">🚨</div><h2>強制呼び出し</h2><p>相手があなたを呼んでいます</p><button data-a="fstop">停止</button></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+"use strict";
+var S={me:false,pc:false,link:false,mic:true,t0:0,last:"",stream:null,slot:0,fold:false,fOut:false};
+var $=function(i){return document.getElementById(i)};
+var peer,conn,mc,outbox=[],wake=null,room=getRoom();
+var audio=new Audio();audio.autoplay=true;audio.setAttribute("playsinline","");
+
+/* ===== 設定 / ログ / 通知 / バックグラウンド ===== */
+var CFG={note:true,bg:true,fin:true,awake:false,vol:100};
+try{var sv=JSON.parse(localStorage.getItem("cc-cfg")||"{}");for(var ck in sv)if(ck in CFG)CFG[ck]=ck==="vol"?+sv[ck]:!!sv[ck]}catch(e){}
+function saveCfg(){try{localStorage.setItem("cc-cfg",JSON.stringify(CFG))}catch(e){}}
+audio.volume=Math.max(0,Math.min(1,CFG.vol/100));
+var LOG=[],swreg=null,ac=null,alarm=null,unlocked=false;
+function lg(t){LOG.push("["+new Date().toLocaleTimeString("ja-JP")+"] "+t);if(LOG.length>200)LOG.shift()}
+window.addEventListener("error",function(e){lg("ERROR "+e.message+" @"+(e.lineno||"?")+":"+(e.colno||"?"))});
+window.addEventListener("unhandledrejection",function(e){lg("REJECT "+e.reason)});
+function esc(t){return t.replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+function silentWav(){var n=8000,b=new ArrayBuffer(44+n),v=new DataView(b);function w(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}w(0,"RIFF");v.setUint32(4,36+n,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,"data");v.setUint32(40,n,true);for(var j=0;j<n;j++)v.setUint8(44+j,128);return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
+var ka=new Audio();ka.loop=true;ka.src=silentWav();
+function keep(){
+  if(!CFG.bg){ka.pause();if("mediaSession" in navigator)navigator.mediaSession.playbackState="none";return}
+  if(!ka.paused)return;
+  ka.play().then(function(){
+    if("mediaSession" in navigator){
+      navigator.mediaSession.metadata=new MediaMetadata({title:"通話チャット",artist:"部屋 "+room});
+      navigator.mediaSession.playbackState="playing";
+      try{navigator.mediaSession.setActionHandler("pause",function(){ka.play()});navigator.mediaSession.setActionHandler("stop",function(){leave()})}catch(e){}
+    }
+  }).catch(function(x){lg("KEEP "+x)});
+}
+function askNote(){
+  if(!CFG.note||!("Notification" in window))return;
+  if(Notification.permission==="default"){try{Notification.requestPermission()}catch(e){}}
+  else if(Notification.permission==="denied")toast("通知はブラウザ設定で許可してください");
+}
+function unlock(){
+  if(!unlocked){unlocked=true;try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}askNote()}
+  if(ac&&ac.state==="suspended")ac.resume();
+  keep();
+}
+document.addEventListener("pointerdown",unlock);
+function note(t,b,force){
+  if(!CFG.note||(!force&&!document.hidden))return;
+  try{
+    if(!("Notification" in window)||Notification.permission!=="granted")return;
+    var o={body:b,tag:"cc",renotify:true,vibrate:[200,100,200]};
+    if(swreg&&swreg.showNotification)swreg.showNotification(t,o);else new Notification(t,o);
+  }catch(e){lg("NOTE "+e)}
+}
+
+/* ===== 強制呼び出し ===== */
+function siren(on){
+  if(on){
+    if(alarm)return;
+    var o=null,i=0;
+    try{
+      if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();
+      ac.resume();
+      o=ac.createOscillator();var g=ac.createGain();o.type="square";g.gain.value=1;o.connect(g);g.connect(ac.destination);o.start();
+    }catch(e){lg("SIREN "+e)}
+    alarm={o:o,t:setInterval(function(){i++;if(o)o.frequency.value=i%2?1100:700;if(navigator.vibrate)navigator.vibrate([400,100,400]);if(i%8===1)note("🚨 強制呼び出し","相手があなたを呼んでいます",true)},450)};
+  }else if(alarm){
+    clearInterval(alarm.t);try{alarm.o.stop()}catch(e){}alarm=null;if(navigator.vibrate)navigator.vibrate(0);
+  }
+}
+function showForce(on){$("force").classList.toggle("open",on);siren(on)}
+function forceSend(){
+  if(S.fOut){S.fOut=false;if(conn&&conn.open)conn.send({t:"fcancel"});toast("強制呼び出しを止めました");paint();return}
+  if(!(conn&&conn.open)){toast("相手が未接続です");return}
+  S.fOut=true;conn.send({t:"force"});sys("強制呼び出し中…相手が停止するまで続きます");paint();
+}
+function fstop(){showForce(false);if(conn&&conn.open)conn.send({t:"fstop"})}
+
+/* ===== メニュー / シート ===== */
+function menu(){
+  var m=$("menu");
+  m.innerHTML='<button data-a="set">⚙️ 設定</button><button class="dg" data-a="force">'+(S.fOut?'⏹ 強制呼び出しを止める':'🚨 強制呼び出し')+'</button><button data-a="inv">🔗 招待リンク</button><button data-a="fold">'+(S.fold?'🔼 通話カードを広げる':'🔽 通話カードを折りたたむ')+'</button><button data-a="full">⛶ 全画面表示</button><button data-a="cache">🔄 キャッシュ更新</button><button data-a="con">🐞 コンソール</button>';
+  m.style.top=($("call").getBoundingClientRect().top+46)+"px";
+  m.classList.toggle("open");
+}
+function openSheet(h){$("sh").innerHTML=h;$("sheet").classList.add("open")}
+function closeSheet(){$("sheet").classList.remove("open")}
+function settings(){
+  function r(k,t,h){return '<div class="row"><div>'+t+'<small>'+h+'</small></div><button class="sw" data-a="tog" data-k="'+k+'" aria-pressed="'+CFG[k]+'"></button></div>'}
+  openSheet('<h3>設定</h3>'+r("note","通知","新着メッセージ・相手の入室・強制呼び出しをお知らせ")+r("bg","バックグラウンド動作","画面を離れても通話とチャットを維持")+r("fin","強制呼び出しを受け取る","オフにすると相手から鳴らされません")+r("awake","通話中は画面を消さない","電池を多く使います")+'<div class="row"><div>通話音量</div><input type="range" id="vol" min="0" max="100" value="'+CFG.vol+'" style="width:55%;accent-color:#ff7eb0"></div><div class="row" id="outrow" style="display:none"><div>音の出力先<small>スピーカー・イヤホンなど</small></div><select id="out" style="max-width:48%;padding:8px;border-radius:10px;border:1px solid #d8cffa;font:inherit;font-size:14px"></select></div><button class="btn" data-a="close">閉じる</button>');fillOut();
+}
+function fillOut(){
+  if(!audio.setSinkId||!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
+  navigator.mediaDevices.enumerateDevices().then(function(l){
+    var o=l.filter(function(d){return d.kind==="audiooutput"});
+    var sel=$("out");if(o.length<2||!sel)return;
+    sel.innerHTML=o.map(function(d,i){return '<option value="'+d.deviceId+'"'+(d.deviceId===audio.sinkId?' selected':'')+'>'+esc(d.label||("出力 "+(i+1)))+'</option>'}).join("");
+    $("outrow").style.display="flex";
+  }).catch(function(x){lg("OUT "+x)});
+}
+document.addEventListener("input",function(e){if(e.target.id==="vol"){CFG.vol=+e.target.value;audio.volume=CFG.vol/100;saveCfg()}});
+document.addEventListener("change",function(e){if(e.target.id==="out"){audio.setSinkId(e.target.value).then(function(){toast("出力先を切り替えました")},function(x){lg("SINK "+x);toast("切り替えできません")})}});
+function tog(k){
+  CFG[k]=!CFG[k];saveCfg();
+  if(k==="note"&&CFG.note)askNote();
+  if(k==="bg")keep();
+  if(k==="awake"&&!CFG.awake&&wake){try{wake.release()}catch(e){}wake=null}
+  if(k==="awake"&&CFG.awake&&S.me&&navigator.wakeLock){navigator.wakeLock.request("screen").then(function(w){wake=w},function(){})}
+  settings();
+}
+function consoleSheet(){
+  openSheet('<h3>コンソール</h3><pre id="log">'+esc(LOG.join("\n")||"エラーはありません")+'</pre><button class="btn pri" data-a="copy">エラー詳細を全コピー</button><button class="btn" data-a="clr">消去</button><button class="btn" data-a="close">閉じる</button>');
+}
+function copyLog(){
+  var t="UA: "+navigator.userAgent+"\nRoom: "+room+" slot "+S.slot+"\n---\n"+(LOG.join("\n")||"(エラーなし)");
+  function fb(){var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");toast("コピーしました")}catch(e){toast("コピー失敗")}a.remove()}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast("コピーしました")},fb);else fb();
+}
+function full(){var d=document,e=d.documentElement;try{if(d.fullscreenElement)d.exitFullscreen();else if(e.requestFullscreen)e.requestFullscreen().catch(function(){toast("全画面にできません")});else toast("全画面に未対応です")}catch(x){lg(String(x))}}
+function cache(){toast("更新中…");var go=function(){location.reload()};try{if(swreg)swreg.unregister();if(window.caches)caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}).then(go,go);else go()}catch(e){go()}}
+
+
+function getRoom(){
+  var r=(location.hash||"").replace(/[^A-Za-z0-9]/g,"");
+  try{if(!r)r=localStorage.getItem("cc-room")||""}catch(e){}
+  if(!r)r=Math.random().toString(36).slice(2,8);
+  try{localStorage.setItem("cc-room",r)}catch(e){}
+  try{history.replaceState(null,"","#"+r)}catch(e){}
+  return r;
+}
+function id(n){return "cc-"+room+"-"+n}
+function count(){return (S.me?1:0)+(S.pc?1:0)}
+function down(){var m=$("msgs");m.scrollTop=m.scrollHeight}
+function sys(t){var d=document.createElement("div");d.className="sys";d.textContent=t;$("msgs").appendChild(d);S.last="";down()}
+function sync(){if(count()>0&&!S.t0)S.t0=Date.now();if(count()===0)S.t0=0;paint()}
+var tt;function toast(m){var e=$("toast");e.textContent=m;e.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){e.classList.remove("show")},1800)}
+
+/* ===== 接続(PeerJS: 部屋に最大2人) ===== */
+function start(slot){
+  S.slot=slot;
+  var p=new Peer(id(slot));peer=p;
+  p.on("open",function(){S.full=false;paint()});
+  p.on("connection",function(c){bind(c)});
+  p.on("call",function(c){if(S.me&&S.stream){c.answer(S.stream);useCall(c)}else c.close()});
+  p.on("disconnected",function(){try{p.reconnect()}catch(x){}});
+  p.on("error",function(e){lg("PEER "+e.type);
+    if(e.type==="unavailable-id"){
+      p.destroy();
+      if(slot===1)start(2);
+      else{if(!S.full)sys("この部屋は満員です(2人まで)");S.full=true;setTimeout(function(){start(1)},8000)}
+    }else if(e.type==="network"||e.type==="server-error"||e.type==="socket-error"){toast("接続サーバーに繋がりません")}
+  });
+}
+function tryConn(){
+  if(S.slot!==2||!peer||!peer.open||(conn&&conn.open))return;
+  bind(peer.connect(id(1),{reliable:true}));
+}
+function bind(c){
+  c.on("open",function(){
+    if(conn&&conn.open&&conn!==c){c.close();return}
+    conn=c;S.link=true;sys("相手がオンラインになりました");note("通話チャット","相手がオンラインになりました");
+    c.send({t:"call",on:S.me});
+    outbox.forEach(function(x){c.send({t:"msg",x:x})});outbox=[];paint();
+  });
+  c.on("data",onData);
+  c.on("close",function(){
+    if(conn!==c)return;
+    conn=null;S.link=false;sys("相手がオフラインになりました");S.fOut=false;showForce(false);
+    if(S.pc){S.pc=false}dropMedia();sync();
+  });
+}
+function onData(d){
+  if(!d)return;
+  if(d.t==="msg"){bub(String(d.x),false);if(navigator.vibrate)navigator.vibrate(30);note("🐰 新着メッセージ",String(d.x).slice(0,60));if(document.hidden)document.title="💬 新着 | 通話チャット"}
+  else if(d.t==="call"){
+    var was=S.pc;S.pc=!!d.on;
+    if(S.pc&&!was){sys("相手が通話に入室しました");note("通話チャット","相手が通話に入室しました")}
+    if(!S.pc&&was){sys("相手が通話から退出しました");dropMedia()}
+    maybeCall();sync();
+  }
+  else if(d.t==="force"){if(CFG.fin){showForce(true);note("🚨 強制呼び出し","相手があなたを呼んでいます",true)}else if(conn&&conn.open)conn.send({t:"fstop",off:1})}
+  else if(d.t==="fcancel"){showForce(false)}
+  else if(d.t==="fstop"){S.fOut=false;sys(d.off?"相手は強制呼び出しを受け取らない設定です":"相手が応答しました");paint()}
+}
+
+/* ===== 通話(音声) ===== */
+function useCall(c){
+  mc=c;
+  c.on("stream",function(s){audio.srcObject=s;audio.play().catch(function(){})});
+  c.on("close",function(){if(mc===c){mc=null;audio.srcObject=null}});
+}
+function maybeCall(){
+  if(!S.me||!S.pc||!S.stream||!peer||!peer.open||mc||S.slot!==1)return;
+  useCall(peer.call(id(2),S.stream));
+}
+function dropMedia(){if(mc){try{mc.close()}catch(e){}mc=null}audio.srcObject=null}
+function notify(){if(conn&&conn.open)conn.send({t:"call",on:S.me})}
+function join(){
+  if(S.me)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast("この環境では通話できません");return}
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(s){
+    S.stream=s;S.me=true;s.getAudioTracks()[0].enabled=S.mic;
+    sys(S.pc?"入室しました":"入室しました。相手を待てます");
+    try{if(CFG.awake&&navigator.wakeLock)navigator.wakeLock.request("screen").then(function(w){wake=w},function(){})}catch(e){}
+    notify();maybeCall();sync();keep();
+  }).catch(function(){toast("マイクの使用を許可してください")});
+}
+function leave(){
+  if(!S.me)return;
+  S.me=false;
+  if(S.stream){S.stream.getTracks().forEach(function(t){t.stop()});S.stream=null}
+  if(wake){try{wake.release()}catch(e){}wake=null}
+  dropMedia();notify();sys("通話を終了しました");sync();
+}
+function invite(){
+  var u=location.href;
+  if(navigator.share){navigator.share({title:"通話チャット",url:u}).catch(function(){})}
+  else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){toast("招待リンクをコピーしました")},function(){toast(u)})}
+  else toast(u);
+}
+
+/* ===== 描画 ===== */
+function slot(ic,inn,ring,chat,say,mute){
+  var b=inn?"参加中":ring?"呼び出し中":chat?"チャット中":"未参加";
+  return '<div class="slot'+(inn?' in':ring?' ring':chat?' chat':'')+(say?' say':'')+'"><div class="av">'+ic+(mute?'<i class="mk">×</i>':'')+'</div><span class="badge">'+(inn?'● ':'')+b+'</span></div>';
+}
+function paint(){
+  var n=count(),c=$("call");
+  c.className=(n===2?"on":"")+(S.fold?" fold":"");
+  var s;
+  if(S.fOut)s="<b>🚨 強制呼び出し中…</b>";
+  else if(n===2)s="<b>通話中 2/2</b>";
+  else if(S.me)s=S.link?"<b>呼び出し中…</b> 相手に通知しました":"<b>待機中 1/2</b> ⋯から招待リンクを送ろう";
+  else if(S.pc)s="<b>相手が通話中 1/2</b> 入室できます";
+  else s=S.link?"相手がオンラインです":"相手の接続を待っています";
+  var mini='<div class="mini"><span class="'+(S.me?'on':'')+'">🐻</span><span class="'+(S.pc?'on':'')+'">🐰</span></div>';
+  c.innerHTML='<div class="hd">'+(S.fold?mini:'')+'<div id="st">'+s+(S.t0?' <span id="tm"></span>':'')+'</div><button class="dots" data-a="menu" aria-label="メニュー">⋯</button></div>'+
+    '<div class="top">'+
+    slot("🐻",S.me,false,true,false,S.me&&!S.mic)+'<div class="mid"></div>'+slot("🐰",S.pc,S.me&&!S.pc&&S.link,S.link,false,false)+
+    '<button class="ib'+(S.mic?'':' off')+'" data-a="mic" aria-label="マイク">'+(S.mic?'🎤':'🔇')+'</button>'+
+    (S.me?'<button id="cb" class="end" data-a="leave">退出</button>':'<button id="cb" data-a="join">入室</button>')+
+    '</div>';
+  stamp();
+}
+function stamp(){var e=$("tm");if(!e||!S.t0)return;var s=Math.floor((Date.now()-S.t0)/1000);e.textContent=" "+("0"+Math.floor(s/60)).slice(-2)+":"+("0"+s%60).slice(-2)}
+setInterval(function(){stamp();tryConn();
+  var sl=document.querySelectorAll("#call .slot");if(sl.length<2)return;
+  sl[0].classList.toggle("say",S.me&&S.mic&&S.pc&&Math.random()>.8);
+  sl[1].classList.toggle("say",S.pc&&S.me&&Math.random()>.7);
+},3000);
+
+/* ===== チャット ===== */
+function hm(){var d=new Date();return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+function bub(t,me){
+  var who=me?"me":"they",same=S.last===who;S.last=who;
+  var r=document.createElement("div");r.className="r "+who+(same?" same":"");
+  var b=document.createElement("div");b.className="b";b.textContent=t;
+  var tm=document.createElement("time");tm.textContent=hm();
+  if(!me){var a=document.createElement("div");a.className="pa"+(same?" h":"");a.textContent="🐰";r.appendChild(a)}
+  r.appendChild(b);r.appendChild(tm);$("msgs").appendChild(r);down();
+}
+function send(){
+  var i=$("inp"),v=i.value.trim();if(!v)return;
+  bub(v,true);i.value="";grow();$("snd").classList.remove("ok");
+  if(conn&&conn.open)conn.send({t:"msg",x:v});else{outbox.push(v);toast("相手が未接続です。つながったら届きます")}
+}
+function grow(){var i=$("inp");i.style.height="auto";i.style.height=Math.min(i.scrollHeight,130)+"px"}
+$("inp").addEventListener("input",function(){grow();$("snd").classList.toggle("ok",!!this.value.trim())});
+$("snd").addEventListener("pointerdown",function(e){e.preventDefault()});
+$("snd").addEventListener("click",function(){send();$("inp").focus()});
+document.addEventListener("click",function(e){
+  var mn=$("menu");
+  if(mn.classList.contains("open")&&!e.target.closest("#menu,[data-a=menu]"))mn.classList.remove("open");
+  if(e.target.id==="sheet"){closeSheet();return}
+  var a=e.target.closest("[data-a]");if(!a)return;var k=a.dataset.a;
+  if(["set","force","inv","fold","full","cache","con"].indexOf(k)>=0)mn.classList.remove("open");
+  var f={join:join,leave:leave,inv:invite,menu:menu,set:settings,force:forceSend,full:full,cache:cache,con:consoleSheet,close:closeSheet,fstop:fstop,copy:copyLog,
+    fold:function(){S.fold=!S.fold;paint()},
+    clr:function(){LOG=[];consoleSheet()},
+    tog:function(){tog(a.dataset.k)},
+    mic:function(){S.mic=!S.mic;if(S.stream)S.stream.getAudioTracks()[0].enabled=S.mic;toast(S.mic?"マイクON":"ミュート中");paint()}};
+  if(f[k])f[k]();
+});
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden)return;
+  document.title="通話チャット";
+  if(peer&&peer.disconnected){try{peer.reconnect()}catch(e){}}
+  tryConn();maybeCall();if(CFG.bg&&unlocked)keep();
+});
+var vv=window.visualViewport;
+if(vv)vv.addEventListener("resize",function(){$("app").style.height=vv.height+"px";window.scrollTo(0,0);down()});
+
+/* ===== 起動 ===== */
+/* PWA: アイコンとマニフェストをこのHTML内で生成 */
+try{
+  var ic=function(n){var c=document.createElement("canvas");c.width=c.height=n;var x=c.getContext("2d"),g=x.createLinearGradient(0,0,n,n);g.addColorStop(0,"#ff7eb0");g.addColorStop(1,"#b9a6ff");x.fillStyle=g;x.fillRect(0,0,n,n);x.fillStyle="#fff";x.beginPath();x.arc(n*.5,n*.44,n*.24,0,7);x.fill();x.beginPath();x.moveTo(n*.38,n*.6);x.lineTo(n*.34,n*.78);x.lineTo(n*.54,n*.64);x.fill();x.fillStyle="#ff7eb0";for(var i=0;i<3;i++){x.beginPath();x.arc(n*(.4+.1*i),n*.44,n*.035,0,7);x.fill()}return c.toDataURL("image/png")};
+  var i1=ic(192),i2=ic(512),base=location.origin+location.pathname;
+  [["apple-touch-icon",i1],["icon",i1]].forEach(function(p){var a=document.createElement("link");a.rel=p[0];a.href=p[1];document.head.appendChild(a)});
+  var mf={name:"通話チャット",short_name:"通話チャット",start_url:base,scope:base.replace(/[^\/]*$/,""),display:"standalone",orientation:"portrait",background_color:"#fff3f8",theme_color:"#fff3f8",icons:[{src:i1,sizes:"192x192",type:"image/png",purpose:"any maskable"},{src:i2,sizes:"512x512",type:"image/png",purpose:"any maskable"}]};
+  var ml=document.createElement("link");ml.rel="manifest";ml.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));document.head.appendChild(ml);
+}catch(e){}
+try{if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").then(function(r){swreg=r}).catch(function(){})}catch(e){}
+sys("部屋 "+room+" に入りました");
+paint();
+if(typeof Peer==="undefined")sys("通信ライブラリを読み込めません(オンラインで開いてください)");
+else start(1);
+})();
+</script>
+</body>
+</html>
