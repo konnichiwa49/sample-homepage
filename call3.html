@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>通話チャット</title>
+<meta name="description" content="二人のための通話・チャットルーム">
+<meta property="og:title" content="通話チャット">
+<meta property="og:description" content="二人のための通話・チャットルームです。リンクを開くと入室します。">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#fff3f8">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--tx:#3b3350;--mu:#9a90b3;--pk:#ff7eb0;--pk2:#ffd3e6;--lv:#b9a6ff;--lv2:#ece6ff;--mt:#46d9a8;--mt2:#d5f8ea;--ng:#ff6b81;--card:#fff;--sh:0 6px 20px rgba(160,120,200,.18);color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;color:var(--tx);font-family:"Zen Maru Gothic",system-ui,"Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;background:linear-gradient(170deg,#fff3f8,#f1ecff 60%,#e7f4ff)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+#app{height:100%;display:flex;flex-direction:column}
+#call{margin:10px 10px 0;padding:12px 14px;background:var(--card);border-radius:26px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:8px}
+#call h1{margin:0;font-size:16px}
+#st{font-size:13px;color:var(--mu);font-weight:500}
+#st b{color:var(--tx)}
+#vbtn{height:46px;border-radius:23px;background:var(--mt);color:#fff;font-weight:700;font-size:15px;box-shadow:0 4px 10px rgba(70,217,168,.4)}
+#vbtn.end{background:var(--ng);box-shadow:0 4px 10px rgba(255,107,129,.4)}
+#jit{display:none;margin:10px 10px 0;border-radius:20px;overflow:hidden;box-shadow:var(--sh)}
+#jit.open{display:block}
+#jit iframe{width:100%;height:46vh;border:0;display:block}
+#msgs{flex:1;overflow-y:auto;padding:14px 12px 8px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+#msgs>:first-child{margin-top:auto}
+.r{display:flex;align-items:flex-end;gap:6px}
+.r.me{flex-direction:row-reverse}
+.pa{width:30px;height:30px;border-radius:50%;background:var(--lv2);display:grid;place-items:center;font-size:17px;flex:none}
+.b{max-width:76%;padding:10px 14px;font-size:16px;line-height:1.55;white-space:pre-wrap;word-break:break-word;border-radius:20px;background:#fff;box-shadow:0 2px 8px rgba(160,120,200,.14);border-bottom-left-radius:6px}
+.me .b{background:var(--pk2);border-bottom-right-radius:6px;border-bottom-left-radius:20px;box-shadow:0 2px 8px rgba(255,126,176,.2)}
+time{font-size:10.5px;color:var(--mu);flex:none;padding-bottom:3px}
+.sys{align-self:center;font-size:12px;font-weight:500;color:var(--mu);background:rgba(255,255,255,.75);padding:5px 14px;border-radius:14px}
+#cmp{display:flex;align-items:flex-end;gap:8px;margin:4px 10px 10px;padding:6px 6px 6px 16px;background:#fff;border-radius:28px;box-shadow:var(--sh)}
+#inp{flex:1;resize:none;border:0;background:none;color:var(--tx);padding:9px 0;font:inherit;font-size:16px;line-height:1.45;max-height:130px;min-height:40px;outline:none}
+#inp::placeholder{color:#c3bad8}
+#snd{width:44px;height:44px;border-radius:50%;background:#e9e3f7;color:#fff;font-size:19px;flex:none;transition:.2s}
+#snd.ok{background:linear-gradient(135deg,var(--pk),var(--lv));box-shadow:0 4px 10px rgba(255,126,176,.4)}
+#toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--tx);color:#fff;padding:8px 16px;border-radius:16px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+#toast.show{opacity:1}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<div id="app">
+  <div id="call">
+    <h1>🐻 通話チャット 🐰</h1>
+    <div id="st">接続しています…</div>
+    <button id="vbtn">📞 通話をはじめる</button>
+  </div>
+  <div id="jit"></div>
+  <div id="msgs"></div>
+  <div id="cmp"><textarea id="inp" rows="1" enterkeyhint="send" placeholder="メッセージを入力"></textarea><button id="snd" aria-label="送信">➤</button></div>
+</div>
+<div id="toast"></div>
+<script>
+(function(){
+"use strict";
+var $=function(i){return document.getElementById(i)};
+var firebaseConfig={apiKey:"AIzaSyD90oz9tNWF1opVSVM9OX8b6iFBn491E1U",authDomain:"kenji-bbs.firebaseapp.com",projectId:"kenji-bbs",storageBucket:"kenji-bbs.firebasestorage.app",messagingSenderId:"181109290806",appId:"1:181109290806:web:9957549b630dc226182597"};
+firebase.initializeApp(firebaseConfig);
+var db=firebase.firestore();
+
+function getRoom(){
+  var r=(location.hash||"").replace(/[^A-Za-z0-9]/g,"");
+  try{if(!r)r=localStorage.getItem("cc-room")||""}catch(e){}
+  if(!r)r=Math.random().toString(36).slice(2,8);
+  try{localStorage.setItem("cc-room",r)}catch(e){}
+  try{history.replaceState(null,"","#"+r)}catch(e){}
+  return r;
+}
+var room=getRoom();
+var deviceId=localStorage.getItem("cc-device");
+if(!deviceId){deviceId="d"+Math.random().toString(36).slice(2)+Date.now().toString(36);try{localStorage.setItem("cc-device",deviceId)}catch(e){}}
+
+var tt;function toast(m){var e=$("toast");e.textContent=m;e.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){e.classList.remove("show")},1800)}
+function down(){var m=$("msgs");m.scrollTop=m.scrollHeight}
+function sys(t){var d=document.createElement("div");d.className="sys";d.textContent=t;$("msgs").appendChild(d);down()}
+function hm(ts){if(!ts)return "";var d=ts.toDate?ts.toDate():new Date(ts);return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+function bub(text,mine,ts){
+  var r=document.createElement("div");r.className="r"+(mine?" me":"");
+  var b=document.createElement("div");b.className="b";b.textContent=text;
+  var tm=document.createElement("time");tm.textContent=hm(ts);
+  if(!mine){var a=document.createElement("div");a.className="pa";a.textContent="🐰";r.appendChild(a)}
+  r.appendChild(b);r.appendChild(tm);$("msgs").appendChild(r);down();
+}
+
+var first=true;
+db.collection("call_msgs").where("room","==",room).orderBy("ts","asc").limit(200)
+  .onSnapshot(function(snap){
+    $("msgs").innerHTML="";
+    snap.forEach(function(doc){
+      var d=doc.data();
+      bub(String(d.text||""), d.deviceId===deviceId, d.ts);
+    });
+    if(first){first=false;$("st").innerHTML="<b>部屋 "+room+"</b> チャット接続OK。相手がこのリンクを開けば読めます";sys("部屋 "+room+" に入りました")}
+    down();
+  },function(err){
+    $("st").textContent="チャットに接続できませんでした。再読み込みしてください";
+  });
+
+function send(){
+  var i=$("inp"),v=i.value.trim();if(!v)return;
+  i.value="";grow();$("snd").classList.remove("ok");
+  db.collection("call_msgs").add({room:room,deviceId:deviceId,text:v,ts:firebase.firestore.FieldValue.serverTimestamp()})
+    .catch(function(){toast("送信できませんでした")});
+}
+function grow(){var i=$("inp");i.style.height="auto";i.style.height=Math.min(i.scrollHeight,130)+"px"}
+$("inp").addEventListener("input",function(){grow();$("snd").classList.toggle("ok",!!this.value.trim())});
+$("snd").addEventListener("pointerdown",function(e){e.preventDefault()});
+$("snd").addEventListener("click",function(){send();$("inp").focus()});
+
+var vopen=false;
+$("vbtn").addEventListener("click",function(){
+  var j=$("jit");
+  if(!vopen){
+    vopen=true;
+    j.innerHTML='<iframe allow="microphone; camera; fullscreen; display-capture" src="https://meet.jit.si/kenji-call-'+room+'#config.startWithVideoMuted=true&config.prejoinPageEnabled=false"></iframe>';
+    j.classList.add("open");
+    this.textContent="📞 通話画面を閉じる";this.classList.add("end");
+    toast("相手も同じページで「通話をはじめる」を押すと繋がります");
+  }else{
+    vopen=false;j.innerHTML="";j.classList.remove("open");
+    this.textContent="📞 通話をはじめる";this.classList.remove("end");
+  }
+});
+})();
+</script>
+</body>
+</html>
