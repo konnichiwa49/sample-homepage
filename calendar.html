@@ -2,132 +2,174 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>共有カレンダー</title>
+<meta name="description" content="リンクを知っている人みんなで使える、認証なしの共有カレンダー">
+<meta name="theme-color" content="#f9a8d4">
+<link rel="manifest" href="calendar.webmanifest">
+<link rel="icon" href="calendar-icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="calendar-apple-touch.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="カレンダー">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body {
-    font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-    background: #f4f1ea;
-    color: #333;
+    font-family: "M PLUS Rounded 1c", -apple-system, "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN", sans-serif;
+    background: linear-gradient(180deg, #ffe4ee 0%, #fff5f7 220px, #fdf6ec 100%);
+    color: #5b4a52;
     min-height: 100vh;
   }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 16px 12px 48px; }
-  header { text-align: center; padding: 14px 0 6px; }
-  header h1 { font-size: 22px; letter-spacing: .05em; }
-  header p { font-size: 12px; color: #888; margin-top: 4px; }
-  .status { text-align: center; font-size: 12px; color: #999; min-height: 18px; margin: 6px 0; }
-  .status.err { color: #c0392b; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 18px 12px 48px; }
 
+  header { text-align: center; padding: 10px 0 2px; }
+  header h1 {
+    font-size: 26px; font-weight: 800; letter-spacing: .04em; color: #d6336c;
+    text-shadow: 0 2px 0 #fff;
+  }
+  header h1 .cal-emoji { filter: drop-shadow(0 2px 3px rgba(214,51,108,.25)); }
+  header p { font-size: 12px; color: #b08a99; margin-top: 5px; font-weight: 500; }
+  .status { text-align: center; font-size: 12px; color: #c2a0ae; min-height: 18px; margin: 8px 0 4px; font-weight: 500; }
+  .status.err { color: #e03131; }
+
+  .card {
+    background: #fff;
+    border-radius: 22px;
+    box-shadow: 0 8px 24px rgba(214, 51, 108, .10), 0 2px 6px rgba(214, 51, 108, .06);
+    border: 2px solid #ffe0ea;
+    overflow: hidden;
+  }
   .cal-head {
     display: flex; align-items: center; justify-content: space-between;
-    background: #fff; border-radius: 14px 14px 0 0; padding: 12px 14px;
-    border: 1px solid #e3ddd0; border-bottom: none;
+    padding: 14px 14px 10px;
+    background: linear-gradient(90deg, #fff0f5, #fff9f0);
   }
-  .cal-head h2 { font-size: 18px; }
+  .cal-head h2 { font-size: 19px; font-weight: 800; color: #a61e4d; }
   .nav-btn {
-    background: #f0ead9; border: 1px solid #ddd3ba; color: #555;
-    border-radius: 8px; padding: 6px 12px; font-size: 14px; cursor: pointer;
+    background: #fff; border: 2px solid #ffd6e3; color: #d6336c;
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+    font-family: inherit; box-shadow: 0 2px 0 #ffd6e3;
+    transition: transform .05s, box-shadow .05s;
   }
-  .nav-btn:hover { background: #e8e0c8; }
-  .today-btn { font-size: 12px; }
+  .nav-btn:active { transform: translateY(2px); box-shadow: 0 0 0 #ffd6e3; }
+  .today-btn { font-size: 12px; margin-right: 6px; color: #e8890c; border-color: #ffe1b3; box-shadow: 0 2px 0 #ffe1b3; }
 
-  table.calendar {
-    width: 100%; border-collapse: collapse; background: #fff;
-    border: 1px solid #e3ddd0; border-radius: 0 0 14px 14px; overflow: hidden;
-  }
-  .calendar th {
-    font-size: 12px; padding: 8px 0; color: #777; background: #faf7f0;
-    border-bottom: 1px solid #e3ddd0;
-  }
-  .calendar th.sun { color: #c0392b; }
-  .calendar th.sat { color: #2471a3; }
+  table.calendar { width: 100%; border-collapse: separate; border-spacing: 3px; padding: 6px 8px 10px; }
+  .calendar th { font-size: 12px; padding: 6px 0; color: #b08a99; font-weight: 700; }
+  .calendar th.sun { color: #f06595; }
+  .calendar th.sat { color: #4dabf7; }
   .calendar td {
-    width: 14.28%; height: 86px; vertical-align: top; padding: 4px;
-    border: 1px solid #efe9db; cursor: pointer;
+    width: 14.28%; height: 84px; vertical-align: top; padding: 4px;
+    border-radius: 12px; background: #fffafc; cursor: pointer;
+    transition: background .1s;
   }
-  .calendar td:hover { background: #fdf6e3; }
-  .calendar td.other-month { background: #faf8f4; color: #bbb; }
+  .calendar td:hover { background: #fff0f5; }
+  .calendar td.other-month { background: #fdfbf9; }
+  .calendar td.other-month .daynum { color: #d9c6cd !important; }
+  .calendar td.today { background: #fff0f5; }
   .calendar td.today .daynum {
-    background: #e67e22; color: #fff; border-radius: 50%;
-    width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #f06595, #faa2c1); color: #fff !important; border-radius: 50%;
+    width: 23px; height: 23px; display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 5px rgba(240,101,149,.4);
   }
-  .calendar td.selected { background: #fdeeda; outline: 2px solid #e67e22; outline-offset: -2px; }
-  .daynum { font-size: 13px; font-weight: 600; padding: 1px 3px; }
-  td.sun .daynum { color: #c0392b; }
-  td.sat .daynum { color: #2471a3; }
-  td.other-month .daynum { color: #bbb !important; }
-  td.today .daynum { color: #fff !important; }
+  .calendar td.selected { background: #ffe8f0; box-shadow: inset 0 0 0 2px #f783ac; }
+  .daynum { font-size: 13px; font-weight: 700; padding: 1px 3px; color: #7a5c68; }
+  td.sun .daynum { color: #f06595; }
+  td.sat .daynum { color: #4dabf7; }
   .ev {
-    display: block; font-size: 11px; line-height: 1.35; margin-top: 2px;
-    background: #fdebd0; border-left: 3px solid #e67e22; border-radius: 3px;
-    padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: block; font-size: 11px; line-height: 1.35; margin-top: 3px;
+    border-radius: 6px; padding: 1px 5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500;
   }
-  .ev .t { color: #935116; font-weight: 600; margin-right: 3px; }
-  .ev-more { font-size: 10px; color: #999; }
+  .ev .t { font-weight: 800; margin-right: 3px; }
+  .ev-more { font-size: 10px; color: #c2a0ae; font-weight: 700; }
+  .c0 { background: #ffe3ec; color: #a61e4d; } .c0 .t { color: #d6336c; }
+  .c1 { background: #d3f9d8; color: #1e6b3a; } .c1 .t { color: #2b8a3e; }
+  .c2 { background: #d0ebff; color: #155a8a; } .c2 .t { color: #1971c2; }
+  .c3 { background: #fff3bf; color: #7a5b00; } .c3 .t { color: #e8890c; }
+  .c4 { background: #e5dbff; color: #4a2b96; } .c4 .t { color: #6741d9; }
+  .c5 { background: #ffe8cc; color: #8a4b0f; } .c5 .t { color: #d9480f; }
 
   .panel {
-    margin-top: 16px; background: #fff; border: 1px solid #e3ddd0;
-    border-radius: 14px; padding: 16px;
+    margin-top: 16px; background: #fff; border: 2px solid #ffe0ea;
+    border-radius: 22px; padding: 18px 16px;
+    box-shadow: 0 8px 24px rgba(214, 51, 108, .08);
   }
-  .panel h3 { font-size: 16px; margin-bottom: 10px; }
+  .panel h3 { font-size: 16px; font-weight: 800; color: #a61e4d; margin-bottom: 12px; }
+  .panel h3::before { content: "🌸 "; }
   .ev-row {
-    display: flex; align-items: center; gap: 8px;
-    padding: 8px 10px; background: #faf7f0; border-radius: 8px; margin-bottom: 6px;
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 11px; background: #fffafc; border: 1.5px solid #ffe8ef;
+    border-radius: 14px; margin-bottom: 7px;
   }
-  .ev-row .time { font-size: 12px; color: #935116; font-weight: 700; min-width: 44px; }
-  .ev-row .title { flex: 1; font-size: 14px; word-break: break-all; }
-  .ev-row .memo { font-size: 12px; color: #888; }
+  .ev-row .time {
+    font-size: 12px; font-weight: 800; min-width: 46px; text-align: center;
+    border-radius: 999px; padding: 3px 6px; background: #ffe3ec; color: #d6336c;
+  }
+  .ev-row .title { flex: 1; font-size: 14px; font-weight: 500; word-break: break-all; }
+  .ev-row .memo { font-size: 12px; color: #b08a99; }
   .del-btn {
-    background: #fdecea; color: #c0392b; border: 1px solid #f2c4bd;
-    border-radius: 6px; padding: 4px 9px; font-size: 12px; cursor: pointer; flex-shrink: 0;
+    background: #fff; color: #e03131; border: 1.5px solid #ffc9c9;
+    border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+    flex-shrink: 0; font-family: inherit;
   }
-  .del-btn:hover { background: #fbd9d3; }
-  .empty { font-size: 13px; color: #aaa; padding: 6px 2px; }
+  .del-btn:hover { background: #fff5f5; }
+  .empty { font-size: 13px; color: #cbb3bd; padding: 8px 2px; }
 
-  form.add { margin-top: 14px; border-top: 1px dashed #e3ddd0; padding-top: 14px; }
+  form.add { margin-top: 14px; border-top: 2px dashed #ffe0ea; padding-top: 14px; }
   form.add .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
   form.add input[type="text"], form.add input[type="time"] {
-    border: 1px solid #d8d0bd; border-radius: 8px; padding: 9px 10px; font-size: 14px;
-    background: #fff;
+    border: 2px solid #f3d9e2; border-radius: 12px; padding: 9px 12px; font-size: 14px;
+    background: #fffafc; font-family: inherit; color: #5b4a52; outline: none;
   }
+  form.add input:focus { border-color: #f783ac; background: #fff; }
   form.add input[name="title"] { flex: 1; min-width: 180px; }
   form.add input[name="memo"] { flex: 1; min-width: 180px; }
   .add-btn {
-    background: #e67e22; color: #fff; border: none; border-radius: 8px;
-    padding: 9px 18px; font-size: 14px; font-weight: 700; cursor: pointer;
+    background: linear-gradient(135deg, #f06595, #faa2c1); color: #fff; border: none;
+    border-radius: 999px; padding: 10px 22px; font-size: 14px; font-weight: 800; cursor: pointer;
+    font-family: inherit; box-shadow: 0 3px 0 #e64980;
+    transition: transform .05s, box-shadow .05s;
   }
-  .add-btn:disabled { background: #ccc; cursor: default; }
-  .hint { font-size: 11px; color: #aaa; margin-top: 14px; text-align: center; line-height: 1.6; }
+  .add-btn:active { transform: translateY(3px); box-shadow: 0 0 0 #e64980; }
+  .add-btn:disabled { background: #ddd; box-shadow: 0 3px 0 #bbb; cursor: default; }
+  .hint { font-size: 11px; color: #c2a0ae; margin-top: 16px; text-align: center; line-height: 1.7; font-weight: 500; }
 
   @media (max-width: 560px) {
-    .calendar td { height: 64px; }
+    .calendar td { height: 62px; border-radius: 9px; }
     .ev { font-size: 10px; }
+    header h1 { font-size: 23px; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>📅 共有カレンダー</h1>
-    <p>リンクを知っている人なら誰でも予定を追加・削除できます</p>
+    <h1><span class="cal-emoji">📅</span> 共有カレンダー</h1>
+    <p>リンクを知っている人なら、誰でも予定の追加・削除ができます ♪</p>
   </header>
   <div class="status" id="status">接続中…</div>
 
-  <div class="cal-head">
-    <button class="nav-btn" id="prevBtn">‹ 前月</button>
-    <h2 id="monthTitle"></h2>
-    <span>
-      <button class="nav-btn today-btn" id="todayBtn">今月</button>
-      <button class="nav-btn" id="nextBtn">翌月 ›</button>
-    </span>
+  <div class="card">
+    <div class="cal-head">
+      <button class="nav-btn" id="prevBtn">‹ 前の月</button>
+      <h2 id="monthTitle"></h2>
+      <span>
+        <button class="nav-btn today-btn" id="todayBtn">今月</button>
+        <button class="nav-btn" id="nextBtn">次の月 ›</button>
+      </span>
+    </div>
+    <table class="calendar">
+      <thead>
+        <tr><th class="sun">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th></tr>
+      </thead>
+      <tbody id="calBody"></tbody>
+    </table>
   </div>
-  <table class="calendar">
-    <thead>
-      <tr><th class="sun">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th></tr>
-    </thead>
-    <tbody id="calBody"></tbody>
-  </table>
 
   <div class="panel">
     <h3 id="panelTitle">日付を選んでください</h3>
@@ -139,7 +181,7 @@
       </div>
       <div class="row">
         <input type="text" name="memo" placeholder="メモ（任意）" maxlength="200">
-        <button class="add-btn" type="submit" id="addBtn">＋ 追加</button>
+        <button class="add-btn" type="submit" id="addBtn">＋ 追加する</button>
       </div>
     </form>
   </div>
@@ -150,6 +192,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(function (e) { console.log('SW registration failed', e); });
+  }
+
   const firebaseConfig = {
     apiKey: "AIzaSyD90oz9tNWF1opVSVM9OX8b6iFBn491E1U",
     authDomain: "kenji-bbs.firebaseapp.com",
@@ -172,15 +218,21 @@
   const fmt = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const todayStr = fmt(new Date());
 
-  let viewYear, viewMonth; // 表示中の月
+  let viewYear, viewMonth;
   const now = new Date();
   viewYear = now.getFullYear(); viewMonth = now.getMonth();
   let selectedDate = todayStr;
-  let eventsByDate = {}; // 'YYYY-MM-DD' -> [{id,title,time,memo}]
+  let eventsByDate = {};
 
   function setStatus(msg, isErr) {
     statusEl.textContent = msg;
     statusEl.className = 'status' + (isErr ? ' err' : '');
+  }
+
+  function colorClass(title) {
+    let h = 0;
+    for (let i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) >>> 0;
+    return 'c' + (h % 6);
   }
 
   function renderCalendar() {
@@ -188,7 +240,7 @@
     calBody.innerHTML = '';
     const first = new Date(viewYear, viewMonth, 1);
     const startDay = new Date(first);
-    startDay.setDate(1 - first.getDay()); // 週の日曜始まり
+    startDay.setDate(1 - first.getDay());
     for (let w = 0; w < 6; w++) {
       const tr = document.createElement('tr');
       for (let d = 0; d < 7; d++) {
@@ -207,7 +259,7 @@
         const evs = (eventsByDate[ds] || []).slice().sort(cmpEv);
         evs.slice(0, 3).forEach(ev => {
           const s = document.createElement('span');
-          s.className = 'ev';
+          s.className = 'ev ' + colorClass(ev.title);
           s.innerHTML = (ev.time ? '<span class="t">' + esc(ev.time) + '</span>' : '') + esc(ev.title);
           td.appendChild(s);
         });
@@ -234,7 +286,7 @@
     const evs = (eventsByDate[selectedDate] || []).slice().sort(cmpEv);
     dayEvents.innerHTML = '';
     if (!evs.length) {
-      dayEvents.innerHTML = '<div class="empty">この日の予定はまだありません。</div>';
+      dayEvents.innerHTML = '<div class="empty">この日の予定はまだありません。下のフォームから追加できます。</div>';
       return;
     }
     evs.forEach(ev => {
@@ -304,7 +356,7 @@
         id: doc.id, title: d.title || '', time: d.time || '', memo: d.memo || ''
       });
     });
-    setStatus('接続OK（みんなの予定がリアルタイムで反映されます）');
+    setStatus('接続OK ♪ みんなの予定がリアルタイムで反映されます');
     renderCalendar();
     renderPanel();
   }, err => {
