@@ -55,7 +55,9 @@
     user-select: none;
     -webkit-user-select: none;
     display: none;
+    will-change: transform;
   }
+  .word .ch { display: inline-block; will-change: transform; }
   .word.show {
     display: block;
     animation: don 480ms cubic-bezier(.16, 1.4, .3, 1) forwards;
@@ -94,50 +96,120 @@
 <body>
   <div class="stage" id="stage">
     <div id="prompt">ここを押してください</div>
-    <div class="word" id="word">石森</div>
+    <div class="word" id="word"><span class="ch" id="ch1">石</span><span class="ch" id="ch2">森</span></div>
   </div>
   <div id="flash"></div>
 <script>
   var prompt = document.getElementById('prompt');
   var word = document.getElementById('word');
+  var ch1 = document.getElementById('ch1');
+  var ch2 = document.getElementById('ch2');
   var stage = document.getElementById('stage');
   var flash = document.getElementById('flash');
   var done = false;
+  var actx = null;
 
-  function boom() {
+  var BPM = 128;
+  var BEAT_MS = 60000 / BPM;
+
+  function ensureAudio() {
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      var ctx = new AC();
-      var t = ctx.currentTime;
-      // deep thump
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(120, t);
-      osc.frequency.exponentialRampToValueAtTime(38, t + 0.45);
-      gain.gain.setValueAtTime(0.9, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t); osc.stop(t + 0.65);
-      // noise burst
-      var len = ctx.sampleRate * 0.18;
-      var buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      var data = buf.getChannelData(0);
-      for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      var src = ctx.createBufferSource(); src.buffer = buf;
-      var ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.35, t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
-      src.connect(lp).connect(ng).connect(ctx.destination);
-      src.start(t);
-    } catch (e) {}
+      if (!AC) return null;
+      if (!actx) actx = new AC();
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    } catch (e) { return null; }
+  }
+
+  function kick(strength, dur) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime;
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(130, t);
+    osc.frequency.exponentialRampToValueAtTime(38, t + dur);
+    gain.gain.setValueAtTime(strength, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.08);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t); osc.stop(t + dur + 0.1);
+  }
+
+  function noiseBurst() {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime;
+    var len = Math.floor(ctx.sampleRate * 0.18);
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.35, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+    src.connect(lp).connect(ng).connect(ctx.destination);
+    src.start(t);
+  }
+
+  function groove(startAt) {
+    var lastBeat = -1;
+    function frame(now) {
+      var elapsed = now - startAt;
+      var beatFloat = elapsed / BEAT_MS;
+      var beat = Math.floor(beatFloat);
+      var phase = beatFloat - beat;               // 0..1 within the beat
+      var ramp = Math.min(1, elapsed / 9000);     // グネりが育つ (0→1 in 9s)
+      var ease = ramp * ramp * (3 - 2 * ramp);
+
+      if (beat !== lastBeat) {
+        lastBeat = beat;
+        kick(0.55 + 0.3 * ease, 0.32);
+        if (navigator.vibrate && beat % 2 === 0) navigator.vibrate(28);
+      }
+
+      // ドゥン: beat pulse (fast attack, decay)
+      var pulse = Math.exp(-phase * 5.5);
+      var scale = 1 + 0.075 * pulse * (0.6 + 0.4 * ease);
+      var squashY = 1 - 0.045 * pulse * ease;
+      var stretchX = 1 + 0.035 * pulse * ease;
+
+      // グネり: sway on a 2-beat cycle, growing with ramp
+      var sway = Math.sin(beatFloat * Math.PI);            // period = 2 beats
+      var sway2 = Math.sin(beatFloat * Math.PI + Math.PI / 2);
+      var skewX = sway * 11 * ease;
+      var skewY = sway2 * 5 * ease;
+      var rot = sway * 3.2 * ease;
+
+      // 震え: jitter, grows with ramp
+      var j = 0.6 + 3.4 * ease;
+      var jx = (Math.random() * 2 - 1) * j;
+      var jy = (Math.random() * 2 - 1) * j;
+
+      word.style.transform =
+        'translate(' + jx.toFixed(1) + 'px,' + jy.toFixed(1) + 'px)' +
+        ' rotate(' + rot.toFixed(2) + 'deg)' +
+        ' skewX(' + skewX.toFixed(2) + 'deg)' +
+        ' skewY(' + skewY.toFixed(2) + 'deg)' +
+        ' scale(' + (scale * stretchX).toFixed(3) + ',' + (scale * squashY).toFixed(3) + ')';
+
+      // 石と森が互い違いにうねる
+      var w1 = Math.sin(beatFloat * Math.PI * 2) * 4.5 * ease;
+      var w2 = Math.sin(beatFloat * Math.PI * 2 + Math.PI) * 4.5 * ease;
+      ch1.style.transform = 'translateX(' + w1.toFixed(1) + 'px) rotate(' + (w1 * 0.35).toFixed(2) + 'deg)';
+      ch2.style.transform = 'translateX(' + w2.toFixed(1) + 'px) rotate(' + (w2 * 0.35).toFixed(2) + 'deg)';
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
   }
 
   function start() {
     if (done) return;
     done = true;
+    ensureAudio();
     prompt.style.display = 'none';
     var el = document.documentElement;
     var req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -146,8 +218,15 @@
       flash.classList.add('go');
       stage.classList.add('shake');
       word.classList.add('show');
-      boom();
+      kick(0.95, 0.5);
+      noiseBurst();
       if (navigator.vibrate) navigator.vibrate([120, 40, 200]);
+      // 着弾アニメーションのあと、ビートに乗ってグネり始める
+      setTimeout(function () {
+        word.style.animation = 'none';
+        word.style.opacity = '1';
+        groove(performance.now());
+      }, 520);
     }, 1100);
   }
 
