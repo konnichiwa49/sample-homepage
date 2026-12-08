@@ -23,7 +23,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    position: relative;
   }
+  :fullscreen .stage { width: 100vw; height: 100dvh; }
+
+  #prompt {
+    color: #888;
+    font-family: -apple-system, "Hiragino Kaku Gothic ProN", sans-serif;
+    font-size: 17px;
+    letter-spacing: .12em;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    animation: breathe 1.6s ease-in-out infinite;
+    padding: 40px 20px;
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: .45; }
+    50% { opacity: 1; }
+  }
+
   .word {
     writing-mode: vertical-rl;
     font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
@@ -33,26 +52,107 @@
     line-height: 1.02;
     letter-spacing: 0.02em;
     opacity: 0;
-    transform: scale(1.6);
     user-select: none;
     -webkit-user-select: none;
+    display: none;
   }
   .word.show {
-    opacity: 1;
-    transform: scale(1);
-    transition: opacity 60ms linear, transform 140ms cubic-bezier(.2, 1.6, .4, 1);
+    display: block;
+    animation: don 480ms cubic-bezier(.16, 1.4, .3, 1) forwards;
+  }
+  @keyframes don {
+    0%   { opacity: 0; transform: scale(2.4); filter: blur(6px); }
+    35%  { opacity: 1; transform: scale(.94); filter: blur(0); }
+    55%  { transform: scale(1.05); }
+    75%  { transform: scale(.99); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+
+  .stage.shake { animation: shake 420ms linear; }
+  @keyframes shake {
+    0% { transform: translate(0, 0); }
+    10% { transform: translate(-10px, 6px) rotate(-.6deg); }
+    25% { transform: translate(9px, -7px) rotate(.5deg); }
+    40% { transform: translate(-7px, -5px); }
+    55% { transform: translate(6px, 6px) rotate(.3deg); }
+    70% { transform: translate(-4px, 3px); }
+    85% { transform: translate(2px, -2px); }
+    100% { transform: translate(0, 0); }
+  }
+
+  #flash {
+    position: fixed; inset: 0; background: #fff;
+    opacity: 0; pointer-events: none;
+  }
+  #flash.go { animation: flash 260ms ease-out; }
+  @keyframes flash {
+    0% { opacity: .85; }
+    100% { opacity: 0; }
   }
 </style>
 </head>
 <body>
-  <div class="stage">
+  <div class="stage" id="stage">
+    <div id="prompt">ここを押してください</div>
     <div class="word" id="word">石森</div>
   </div>
+  <div id="flash"></div>
 <script>
-  setTimeout(function () {
-    document.getElementById('word').classList.add('show');
-    if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
-  }, 1300);
+  var prompt = document.getElementById('prompt');
+  var word = document.getElementById('word');
+  var stage = document.getElementById('stage');
+  var flash = document.getElementById('flash');
+  var done = false;
+
+  function boom() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = new AC();
+      var t = ctx.currentTime;
+      // deep thump
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(120, t);
+      osc.frequency.exponentialRampToValueAtTime(38, t + 0.45);
+      gain.gain.setValueAtTime(0.9, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.65);
+      // noise burst
+      var len = ctx.sampleRate * 0.18;
+      var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      var src = ctx.createBufferSource(); src.buffer = buf;
+      var ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.35, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+      src.connect(lp).connect(ng).connect(ctx.destination);
+      src.start(t);
+    } catch (e) {}
+  }
+
+  function start() {
+    if (done) return;
+    done = true;
+    prompt.style.display = 'none';
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) { try { var p = req.call(el); if (p && p.catch) p.catch(function(){}); } catch (e) {} }
+    setTimeout(function () {
+      flash.classList.add('go');
+      stage.classList.add('shake');
+      word.classList.add('show');
+      boom();
+      if (navigator.vibrate) navigator.vibrate([120, 40, 200]);
+    }, 1100);
+  }
+
+  document.addEventListener('click', start);
+  document.addEventListener('touchstart', start, { passive: true });
 </script>
 </body>
 </html>
