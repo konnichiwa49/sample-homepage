@@ -233,13 +233,55 @@
     return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日（' + w + '）';
   }
 
-  function api(path, opts) {
+  function api(path, opts, retried) {
     opts = opts || {};
     opts.headers = Object.assign({ Authorization: 'Bearer ' + accessToken }, opts.headers || {});
     return fetch(API + path, opts).then(function (r) {
-      if (r.status === 401) { accessToken = null; showLogin('セッションが切れました。再ログインしてください。'); throw new Error('401'); }
+      if (r.status === 401 && !retried && tokenClient) {
+        return silentToken().then(function (ok) {
+          if (ok) return api(path, opts, true);
+          showLogin('セッションが切れました。再ログインしてください。');
+          throw new Error('401');
+        });
+      }
       if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + ' ' + t.slice(0, 200)); });
       return r.json();
+    });
+  }
+
+  function saveToken(token, expiresIn) {
+    try {
+      localStorage.setItem('gmailLineToken', JSON.stringify({
+        token: token, exp: Date.now() + (Number(expiresIn || 3600) - 120) * 1000
+      }));
+    } catch (e) {}
+  }
+  function loadToken() {
+    try {
+      var d = JSON.parse(localStorage.getItem('gmailLineToken') || 'null');
+      if (d && d.token && d.exp > Date.now()) return d.token;
+    } catch (e) {}
+    return null;
+  }
+  function silentToken() {
+    return new Promise(function (resolve) {
+      if (!tokenClient) { resolve(false); return; }
+      var prev = tokenClient.callback;
+      var done = false;
+      tokenClient.callback = function (resp) {
+        tokenClient.callback = prev;
+        if (done) return; done = true;
+        if (resp && resp.access_token) {
+          accessToken = resp.access_token;
+          saveToken(resp.access_token, resp.expires_in);
+          resolve(true);
+        } else resolve(false);
+      };
+      try { tokenClient.requestAccessToken({ prompt: '' }); }
+      catch (e) { tokenClient.callback = prev; resolve(false); }
+      setTimeout(function () {
+        if (!done) { done = true; tokenClient.callback = prev; resolve(false); }
+      }, 8000);
     });
   }
 
@@ -266,14 +308,26 @@
       callback: function (resp) {
         if (resp.error) { toast('ログインできませんでした'); return; }
         accessToken = resp.access_token;
+        saveToken(resp.access_token, resp.expires_in);
         onLoggedIn();
       }
+    });
+    // 前回のトークンが残っていれば、そのまま開く
+    var saved = loadToken();
+    if (saved) {
+      accessToken = saved;
+      onLoggedIn();
+      return;
+    }
+    // なければ、画面を出さずに自動ログインを試す
+    silentToken().then(function (ok) {
+      if (ok) onLoggedIn();
     });
   }
 
   $('loginBtn').addEventListener('click', function () {
     if (!tokenClient) { toast('読み込み中です。少し待ってください'); return; }
-    tokenClient.requestAccessToken({ prompt: accessToken ? '' : 'consent' });
+    tokenClient.requestAccessToken({ prompt: '' });
   });
 
   function onLoggedIn() {
