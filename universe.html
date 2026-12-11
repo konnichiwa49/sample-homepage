@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>健二宇宙 — KENJI UNIVERSE</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#010208; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; }
+  #c { position:fixed; inset:0; display:block; touch-action:none; }
+  #hud { position:fixed; top:0; left:0; right:0; padding:18px 20px; color:#e8ecff; pointer-events:none; text-align:center;
+         text-shadow:0 0 18px rgba(120,160,255,.8); z-index:5; }
+  #hud h1 { font-size:clamp(22px,6vw,40px); letter-spacing:.35em; font-weight:200; }
+  #hud p { margin-top:6px; font-size:clamp(11px,3vw,14px); opacity:.75; letter-spacing:.15em; }
+  #tip { position:fixed; bottom:22px; left:0; right:0; text-align:center; color:#aebaff; font-size:13px;
+         letter-spacing:.1em; pointer-events:none; z-index:5; text-shadow:0 0 12px rgba(80,120,255,.9); transition:opacity 1.2s; }
+  #count { position:fixed; top:18px; right:18px; color:#ffd9f2; font-size:13px; letter-spacing:.1em; z-index:5;
+           pointer-events:none; text-shadow:0 0 12px rgba(255,140,220,.9); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><h1>健二宇宙</h1><p>KENJI UNIVERSE — あなたと私で作った、小さな宇宙</p></div>
+<div id="count"></div>
+<div id="tip">ドラッグで見回す ／ タップで星を生む ／ 長押しで加速</div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x010208, 0.0016);
+const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 4000);
+camera.position.set(0, 0, 0);
+
+function resize(){
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- 星空（3層） ---------- */
+function starLayer(n, rMin, rMax, size, colors){
+  const pos = new Float32Array(n*3), col = new Float32Array(n*3);
+  const c = new THREE.Color();
+  for(let i=0;i<n;i++){
+    const r = rMin + Math.random()*(rMax-rMin);
+    const th = Math.random()*Math.PI*2, ph = Math.acos(2*Math.random()-1);
+    pos[i*3]   = r*Math.sin(ph)*Math.cos(th);
+    pos[i*3+1] = r*Math.cos(ph)*0.6;
+    pos[i*3+2] = r*Math.sin(ph)*Math.sin(th);
+    c.set(colors[Math.floor(Math.random()*colors.length)]);
+    const b = 0.5 + Math.random()*0.5;
+    col[i*3]=c.r*b; col[i*3+1]=c.g*b; col[i*3+2]=c.b*b;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color', new THREE.BufferAttribute(col,3));
+  const m = new THREE.PointsMaterial({ size, vertexColors:true, sizeAttenuation:true,
+    transparent:true, opacity:0.95, depthWrite:false, blending:THREE.AdditiveBlending });
+  const p = new THREE.Points(g,m); scene.add(p); return p;
+}
+const stars1 = starLayer(9000, 300, 1600, 2.2, [0xffffff,0xcfe0ff,0xffe9c9,0xffd9f2]);
+const stars2 = starLayer(4000, 150, 700, 3.4, [0xffffff,0xaec6ff,0xffc4e8]);
+const dust   = starLayer(2500, 40, 320, 1.4, [0x8fb4ff,0xff9fd8,0x9fffe0]);
+
+/* ---------- 星雲（スプライト） ---------- */
+function nebulaTexture(inner, outer){
+  const s=256, cv=document.createElement('canvas'); cv.width=cv.height=s;
+  const x=cv.getContext('2d');
+  const g=x.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  g.addColorStop(0,inner); g.addColorStop(0.4,outer); g.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=g; x.fillRect(0,0,s,s);
+  return new THREE.CanvasTexture(cv);
+}
+const nebulae=[];
+[['rgba(255,120,200,0.55)','rgba(120,40,160,0.25)'],
+ ['rgba(90,160,255,0.55)','rgba(30,60,180,0.25)'],
+ ['rgba(120,255,210,0.45)','rgba(20,120,110,0.22)'],
+ ['rgba(255,200,120,0.5)','rgba(170,80,30,0.22)'],
+ ['rgba(190,140,255,0.55)','rgba(80,30,170,0.25)']].forEach(([a,b],i)=>{
+  for(let k=0;k<3;k++){
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({
+      map:nebulaTexture(a,b), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0.5 }));
+    const ang=(i*3+k)/15*Math.PI*2;
+    sp.position.set(Math.cos(ang)*(500+Math.random()*500), (Math.random()-0.5)*420, Math.sin(ang)*(500+Math.random()*500));
+    const sc=420+Math.random()*520; sp.scale.set(sc,sc*0.7,1);
+    sp.userData.spin=(Math.random()-0.5)*0.0006;
+    scene.add(sp); nebulae.push(sp);
+  }
+});
+
+/* ---------- 中心の星と惑星たち ---------- */
+scene.add(new THREE.AmbientLight(0x8899ff, 0.7));
+const sunLight = new THREE.PointLight(0xfff2d8, 2.2, 0, 0); scene.add(sunLight);
+
+const sun = new THREE.Mesh(new THREE.SphereGeometry(16, 48, 48),
+  new THREE.MeshBasicMaterial({ color:0xfff6dd }));
+scene.add(sun);
+const corona = new THREE.Sprite(new THREE.SpriteMaterial({
+  map:nebulaTexture('rgba(255,240,200,0.95)','rgba(255,170,80,0.35)'),
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+corona.scale.set(150,150,1); scene.add(corona);
+
+const planetDefs=[
+  { r:70,  size:4.5, color:0xff9fd8, speed:0.30, ring:true  },  // ピンクの惑星
+  { r:110, size:6.5, color:0x7fb4ff, speed:0.20, ring:false },  // 青い惑星
+  { r:155, size:5.0, color:0x9fffe0, speed:0.14, ring:true  },  // ミント
+  { r:205, size:8.0, color:0xc4a6ff, speed:0.10, ring:false },  // 紫の巨星
+  { r:265, size:4.0, color:0xffd28f, speed:0.07, ring:true  },  // 金色
+];
+const planets = planetDefs.map((d,i)=>{
+  const pivot = new THREE.Group(); pivot.rotation.x = (Math.random()-0.5)*0.35; scene.add(pivot);
+  // 軌道の輪
+  const orbitPts=[];
+  for(let a=0;a<=128;a++){ const t=a/128*Math.PI*2; orbitPts.push(new THREE.Vector3(Math.cos(t)*d.r,0,Math.sin(t)*d.r)); }
+  const orbit=new THREE.Line(new THREE.BufferGeometry().setFromPoints(orbitPts),
+    new THREE.LineBasicMaterial({ color:0x5a72c8, transparent:true, opacity:0.35 }));
+  pivot.add(orbit);
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(d.size,40,40),
+    new THREE.MeshStandardMaterial({ color:d.color, roughness:0.35, metalness:0.15,
+      emissive:d.color, emissiveIntensity:0.18 }));
+  pivot.add(mesh);
+  if(d.ring){
+    const ring=new THREE.Mesh(new THREE.RingGeometry(d.size*1.5, d.size*2.4, 64),
+      new THREE.MeshBasicMaterial({ color:0xffe3f4, transparent:true, opacity:0.45, side:THREE.DoubleSide }));
+    ring.rotation.x=Math.PI/2.4; mesh.add(ring);
+  }
+  // 小さな月
+  const moon=new THREE.Mesh(new THREE.SphereGeometry(d.size*0.28,20,20),
+    new THREE.MeshStandardMaterial({ color:0xf2f4ff, roughness:0.6, emissive:0x8899cc, emissiveIntensity:0.25 }));
+  mesh.add(moon);
+  return { ...d, pivot, mesh, moon, phase:Math.random()*Math.PI*2 };
+});
+
+/* ---------- 宝石の小惑星帯 ---------- */
+const gems=[];
+const gemColors=[0xff6fd8,0x6fd8ff,0x9dffb0,0xffe36f,0xc46fff,0xff8f6f];
+for(let i=0;i<90;i++){
+  const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.8+Math.random()*1.8),
+    new THREE.MeshStandardMaterial({ color:gemColors[i%gemColors.length], roughness:0.1, metalness:0.4,
+      emissive:gemColors[i%gemColors.length], emissiveIntensity:0.55, flatShading:true }));
+  const ang=Math.random()*Math.PI*2, r=300+Math.random()*90;
+  gem.position.set(Math.cos(ang)*r,(Math.random()-0.5)*46,Math.sin(ang)*r);
+  gem.userData={ ang, r, y:gem.position.y, sp:0.008+Math.random()*0.02,
+                 rx:Math.random()*2, rz:Math.random()*2 };
+  scene.add(gem); gems.push(gem);
+}
+
+/* ---------- 流れ星 ---------- */
+const meteors=[];
+function spawnMeteor(){
+  const head=new THREE.Sprite(new THREE.SpriteMaterial({
+    map:nebulaTexture('rgba(255,255,255,1)','rgba(160,200,255,0.4)'),
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+  head.scale.set(14,14,1);
+  const start=new THREE.Vector3((Math.random()-0.5)*900, 220+Math.random()*220, -420-Math.random()*300);
+  head.position.copy(start); scene.add(head);
+  const dir=new THREE.Vector3((Math.random()<0.5?-1:1)*(2.2+Math.random()*2), -(1.6+Math.random()*1.4), 0.6);
+  const trailPts=[]; for(let i=0;i<22;i++) trailPts.push(start.clone());
+  const trail=new THREE.Line(new THREE.BufferGeometry().setFromPoints(trailPts),
+    new THREE.LineBasicMaterial({ color:0xbfe0ff, transparent:true, opacity:0.75 }));
+  scene.add(trail);
+  meteors.push({ head, trail, dir, life:0, max:150+Math.random()*80 });
+}
+setInterval(()=>{ if(Math.random()<0.75) spawnMeteor(); }, 2600);
+
+/* ---------- タップで生まれる星 ---------- */
+const bornStars=[]; let bornCount=0;
+const countEl=document.getElementById('count');
+function birthStar(ndc){
+  const v=new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(camera);
+  const dir=v.sub(camera.position).normalize();
+  const dist=180+Math.random()*260;
+  const pos=camera.position.clone().add(dir.multiplyScalar(dist));
+  const color=gemColors[Math.floor(Math.random()*gemColors.length)];
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({
+    map:nebulaTexture('rgba(255,255,255,1)','rgba(255,180,230,0.45)'),
+    color, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+  sp.position.copy(pos); sp.scale.set(2,2,1);
+  scene.add(sp);
+  bornStars.push({ sp, t:0, target:16+Math.random()*22 });
+  bornCount++;
+  countEl.textContent='✦ 生まれた星 '+bornCount;
+  // きらめきの粒
+  for(let i=0;i<14;i++){
+    const p=new THREE.Sprite(new THREE.SpriteMaterial({
+      map:nebulaTexture('rgba(255,255,255,0.9)','rgba(180,200,255,0.3)'),
+      color, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+    p.position.copy(pos); p.scale.set(3,3,1); scene.add(p);
+    bornStars.push({ sp:p, t:0, target:0, vel:new THREE.Vector3(
+      (Math.random()-0.5)*2.4,(Math.random()-0.5)*2.4,(Math.random()-0.5)*2.4), spark:true });
+  }
+}
+
+/* ---------- 操作 ---------- */
+let yaw=0.6, pitch=0.18, tYaw=yaw, tPitch=pitch, speed=0, tSpeed=0.55;
+let dragging=false, moved=0, lastX=0, lastY=0, downAt=0;
+canvas.addEventListener('pointerdown', e=>{
+  dragging=true; moved=0; lastX=e.clientX; lastY=e.clientY; downAt=performance.now();
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e=>{
+  if(!dragging) return;
+  const dx=e.clientX-lastX, dy=e.clientY-lastY;
+  moved+=Math.abs(dx)+Math.abs(dy);
+  tYaw-=dx*0.0032; tPitch-=dy*0.0032;
+  tPitch=Math.max(-1.2, Math.min(1.2, tPitch));
+  lastX=e.clientX; lastY=e.clientY;
+});
+canvas.addEventListener('pointerup', e=>{
+  dragging=false; tSpeed=0.55;
+  if(moved<8 && performance.now()-downAt<350){
+    birthStar({ x:(e.clientX/innerWidth)*2-1, y:-(e.clientY/innerHeight)*2+1 });
+    document.getElementById('tip').style.opacity='0.35';
+  }
+});
+canvas.addEventListener('wheel', e=>{ tSpeed=Math.max(0,Math.min(4,tSpeed-e.deltaY*0.002)); }, {passive:true});
+
+/* ---------- ループ ---------- */
+const clock=new THREE.Clock();
+let camAngle=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05), t=clock.elapsedTime;
+
+  if(dragging && performance.now()-downAt>450 && moved<14) tSpeed=3.2; // 長押し加速
+  speed+=(tSpeed-speed)*0.04;
+  yaw+=(tYaw-yaw)*0.06; pitch+=(tPitch-pitch)*0.06;
+  if(!dragging) tYaw+=0.00045; // ゆっくり漂う
+
+  camAngle+=dt*0.016*(0.4+speed);
+  const camR=340-speed*46;
+  camera.position.set(Math.cos(camAngle)*camR, 46+Math.sin(t*0.11)*22, Math.sin(camAngle)*camR);
+  const look=new THREE.Vector3(
+    camera.position.x+Math.sin(yaw)*Math.cos(pitch)*100,
+    camera.position.y+Math.sin(pitch)*100,
+    camera.position.z-Math.cos(yaw)*Math.cos(pitch)*100);
+  // 基本は中心の星を眺め、ドラッグで視線がずれる
+  const center=new THREE.Vector3(0,0,0);
+  const blend=dragging||moved>8?0.85:0.35;
+  look.lerp(center, 1-blend*0.55);
+  camera.lookAt(look);
+  camera.fov=72+speed*7; camera.updateProjectionMatrix();
+
+  sun.scale.setScalar(1+Math.sin(t*1.6)*0.03);
+  corona.scale.setScalar(150+Math.sin(t*1.6)*10);
+  corona.material.rotation=t*0.02;
+
+  planets.forEach(p=>{
+    const a=t*p.speed*0.14+p.phase;
+    p.mesh.position.set(Math.cos(a)*p.r, Math.sin(t*0.5+p.phase)*2.2, Math.sin(a)*p.r);
+    p.mesh.rotation.y=t*0.5;
+    const ma=t*1.4+p.phase;
+    p.moon.position.set(Math.cos(ma)*p.size*2.1, Math.sin(ma*1.3)*p.size*0.5, Math.sin(ma)*p.size*2.1);
+  });
+
+  gems.forEach(g=>{
+    g.userData.ang+=dt*g.userData.sp*0.35;
+    g.position.set(Math.cos(g.userData.ang)*g.userData.r,
+      g.userData.y+Math.sin(t*0.8+g.userData.rx*7)*3,
+      Math.sin(g.userData.ang)*g.userData.r);
+    g.rotation.x+=dt*g.userData.rx; g.rotation.z+=dt*g.userData.rz;
+  });
+
+  stars1.rotation.y=t*0.004; stars2.rotation.y=-t*0.006; dust.rotation.y=t*0.01;
+  nebulae.forEach(n=>{ n.material.rotation+=n.userData.spin; });
+
+  for(let i=meteors.length-1;i>=0;i--){
+    const m=meteors[i]; m.life++;
+    m.head.position.add(m.dir);
+    const pts=m.trail.geometry.attributes.position;
+    for(let k=21;k>0;k--){ pts.setXYZ(k, pts.getX(k-1), pts.getY(k-1), pts.getZ(k-1)); }
+    pts.setXYZ(0, m.head.position.x, m.head.position.y, m.head.position.z);
+    pts.needsUpdate=true;
+    const fade=m.life>m.max-40 ? Math.max(0,(m.max-m.life)/40) : 1;
+    m.head.material.opacity=fade; m.trail.material.opacity=0.75*fade;
+    if(m.life>=m.max){ scene.remove(m.head); scene.remove(m.trail); meteors.splice(i,1); }
+  }
+
+  for(let i=bornStars.length-1;i>=0;i--){
+    const b=bornStars[i]; b.t+=dt;
+    if(b.spark){
+      b.sp.position.add(b.vel); b.vel.multiplyScalar(0.94);
+      b.sp.material.opacity=Math.max(0,1-b.t/1.4);
+      if(b.t>1.4){ scene.remove(b.sp); bornStars.splice(i,1); }
+    } else {
+      const s=Math.min(b.target, b.sp.scale.x+dt*46);
+      const pulse=1+Math.sin(t*3+i)*0.14;
+      b.sp.scale.set(s*pulse, s*pulse, 1);
+    }
+  }
+
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
