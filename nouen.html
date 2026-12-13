@@ -10,19 +10,33 @@
   h1{font-size:20px;text-align:center;margin:8px 0 4px}
   .sub{text-align:center;font-size:12px;color:#7a8a5a;margin-bottom:16px}
   .search{display:flex;gap:8px;margin-bottom:18px}
-  .search input{flex:1;padding:13px 14px;font-size:16px;border:2px solid #a8c66c;border-radius:12px;background:#fff;outline:none}
+  .search input{flex:1;padding:13px 14px;font-size:16px;border:2px solid #a8c66c;border-radius:12px;background:#fff;outline:none;min-width:0}
   .search button{padding:13px 18px;font-size:15px;font-weight:bold;color:#fff;background:#7cb342;border:none;border-radius:12px;cursor:pointer}
   h2{font-size:14px;color:#5a6e3a;margin:18px 0 8px}
+  .tools{display:flex;gap:8px;margin:0 0 10px}
+  .tools button{flex:1;padding:9px;font-size:13px;border:1.5px solid #c8dc9f;border-radius:10px;background:#fff;color:#5a7a2a;cursor:pointer}
+  .tools button.on{background:#7cb342;color:#fff;border-color:#7cb342;font-weight:bold}
   .item{background:#fff;border:1.5px solid #d8e6bc;border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
   .item:active{background:#eef6da}
-  .row{display:flex;align-items:center;gap:10px}
-  .name{flex:1;font-size:16px}
-  .go{color:#7cb342;font-weight:bold;font-size:14px}
-  .del{color:#c0c8a8;font-size:18px;padding:2px 6px}
+  .row{display:flex;align-items:center;gap:8px}
+  .name{flex:1;font-size:16px;min-width:0}
+  .badge{font-size:11px;font-weight:bold;padding:3px 8px;border-radius:99px;white-space:nowrap}
+  .badge.high{background:#fff3c4;color:#8a6d1f;border:1px solid #e8d48a}
+  .badge.low{background:#eef0e6;color:#8a9478}
+  .badge.none{background:#f2f2f2;color:#aaa}
+  .go{color:#7cb342;font-weight:bold;font-size:14px;white-space:nowrap}
+  .icon{color:#b8c498;font-size:16px;padding:2px 4px}
   .price{font-size:13px;color:#8a6d1f;margin-top:4px}
   .price.none{color:#a8b08a}
+  .price.mine{color:#4a7a2a}
+  .calc{background:#fff;border:1.5px solid #d8e6bc;border-radius:12px;padding:12px 14px}
+  .calc .row2{display:flex;gap:8px}
+  .calc select,.calc input{padding:11px;font-size:15px;border:1.5px solid #c8dc9f;border-radius:10px;background:#fff;min-width:0}
+  .calc select{flex:1.4}
+  .calc input{flex:1}
+  .calc .result{font-size:15px;font-weight:bold;color:#5a7a2a;margin-top:10px;text-align:center}
   .add{display:flex;gap:8px;margin-top:10px}
-  .add input{flex:1;padding:11px 12px;font-size:15px;border:1.5px dashed #a8c66c;border-radius:12px;background:#fff;outline:none}
+  .add input{flex:1;padding:11px 12px;font-size:15px;border:1.5px dashed #a8c66c;border-radius:12px;background:#fff;outline:none;min-width:0}
   .add button{padding:11px 16px;font-size:14px;color:#5a7a2a;background:#e4f0cc;border:none;border-radius:12px;cursor:pointer}
   .note{font-size:12px;color:#8a9a6a;line-height:1.7;margin-top:20px;background:#fff;border-radius:12px;padding:12px 14px}
 </style>
@@ -30,93 +44,109 @@
 <body>
 <h1>🌱 ホッコリーナ フリマ相場チェッカー</h1>
 <p class="sub">タップでフリマ出品一覧へ直行 ／ 相場は赤肥料・檻換算</p>
-
 <div class="search">
   <input id="q" type="text" placeholder="アイテム名（ひらがな/カタカナ2文字以上）">
   <button id="searchBtn">相場を見る</button>
 </div>
-
+<h2>🧮 赤肥料換算</h2>
+<div class="calc">
+  <div class="row2">
+    <select id="calcItem"></select>
+    <input id="calcQty" type="number" inputmode="numeric" min="0" placeholder="個数">
+  </div>
+  <div class="result" id="calcResult">個数を入れると赤肥料換算が出ます</div>
+</div>
 <h2>マイリスト（タップで相場）</h2>
+<div class="tools">
+  <button id="sortValue">💰 価値順</button>
+  <button id="sortAdded">🕐 追加順</button>
+</div>
 <div id="list"></div>
 <div class="add">
   <input id="newItem" type="text" placeholder="よく調べるアイテムを追加">
   <button id="addBtn">追加</button>
 </div>
-
 <div class="note">
   ・基本通貨：赤肥料＝小銭、檻（獣用オリ）＝お札<br>
   ・赤肥料1未満のアイテムは、ほぼ無価値として扱われます<br>
   ・相場メモは調べた時点の出品から換算した目安です（2026/12/13調べ）<br>
+  ・✎を押すと、自分で調べた相場をメモとして保存できます（このスマホに保存）<br>
+  ・検索したアイテムは自動でマイリストに入ります<br>
   ・漢字のアイテム名は、ひらがな読みで検索してください（例：鏡餅→かがみもち）<br>
   ・モバゲーにログインした状態のブラウザで開いてください
 </div>
-
 <script>
-// 相場メモ（調べた時点の出品から換算）
-var PRICE_MEMO = {
-  "ローズケーキ": "1個 ≒ 赤肥料1（出品1件）",
-  "金木犀の花びらジャム": "5個 ≒ 赤肥料5＋檻1 → 1個で赤肥料1超え（出品1件）",
-  "きのこスープ": "100個 ≒ 赤肥料3 → 1個は赤肥料1未満（出品2件）",
-  "パンプキンシュー": "100個 ≒ 赤肥料3 → 1個は赤肥料1未満（出品2件）",
-  "キャンディバスケット": "100個 ≒ 赤肥料1 → 1個は赤肥料1未満（出品7件）",
-  "鏡餅": "出品なし（相場不明）",
-  "ねこちょこ": "出品なし（相場不明）",
-  "チェリーパイ": "出品なし（相場不明）"
+var PRICE = {
+  "ローズケーキ": {unit:1, label:"1個 ≒ 赤肥料1（出品1件）"},
+  "金木犀の花びらジャム": {unit:1.2, label:"5個 ≒ 赤肥料5＋檻1 → 1個で赤肥料1超え（出品1件）"},
+  "きのこスープ": {unit:0.03, label:"100個 ≒ 赤肥料3 → 1個は赤肥料1未満（出品2件）"},
+  "パンプキンシュー": {unit:0.03, label:"100個 ≒ 赤肥料3 → 1個は赤肥料1未満（出品2件）"},
+  "キャンディバスケット": {unit:0.01, label:"100個 ≒ 赤肥料1 → 1個は赤肥料1未満（出品7件）"},
+  "鏡餅": {unit:null, label:"出品なし（相場不明）"},
+  "ねこちょこ": {unit:null, label:"出品なし（相場不明）"},
+  "チェリーパイ": {unit:null, label:"出品なし（相場不明）"}
 };
+var READING = {"鏡餅":"かがみもち","金木犀の花びらジャム":"きんもくせいのはなびらジャム"};
 var DEFAULT_ITEMS = ["ローズケーキ","金木犀の花びらジャム","きのこスープ","パンプキンシュー","キャンディバスケット","鏡餅","ねこちょこ","チェリーパイ","おにぎり"];
-function loadItems(){
-  try{
-    var saved = JSON.parse(localStorage.getItem("nouenItems2") || "null");
-    if(Array.isArray(saved)) return saved;
-  }catch(e){}
-  return DEFAULT_ITEMS.slice();
+function load(key, fallback){ try{ var v=JSON.parse(localStorage.getItem(key)||"null"); if(v!==null) return v; }catch(e){} return fallback; }
+function save(key,v){ try{ localStorage.setItem(key,JSON.stringify(v)); }catch(e){} }
+var items = load("nouenItems2", null);
+if(!Array.isArray(items)) items = DEFAULT_ITEMS.slice();
+var myMemos = load("nouenMemos", {});
+var sortMode = load("nouenSort", "value");
+function fleaUrl(name){ var q=READING[name]||name; return "https://nouen.sp.mbga.jp/_nouen_ftrade_apply_search_w?name="+encodeURIComponent(q)+"&_CODE="+encodeURIComponent("あ"); }
+function openFlea(name){ if(name) location.href=fleaUrl(name.trim()); }
+function badgeFor(name){
+  if(myMemos[name]) return null;
+  var p=PRICE[name]; if(!p) return null;
+  if(p.unit===null) return {cls:"none",text:"出品なし"};
+  if(p.unit>=1) return {cls:"high",text:"赤肥料1以上"};
+  return {cls:"low",text:"赤肥料1未満"};
 }
-function saveItems(items){ try{ localStorage.setItem("nouenItems2", JSON.stringify(items)); }catch(e){} }
-var items = loadItems();
-
-function fleaUrl(name){
-  return "https://nouen.sp.mbga.jp/_nouen_ftrade_apply_search_w?name=" + encodeURIComponent(name) + "&_CODE=" + encodeURIComponent("あ");
+function sortedItems(){
+  var arr=items.slice();
+  if(sortMode==="value"){ arr.sort(function(a,b){ var ua=PRICE[a]&&PRICE[a].unit!==null?PRICE[a].unit:-1; var ub=PRICE[b]&&PRICE[b].unit!==null?PRICE[b].unit:-1; return ub-ua; }); }
+  return arr;
 }
-function openFlea(name){ if(name) location.href = fleaUrl(name.trim()); }
-
 function render(){
-  var list = document.getElementById("list");
-  list.innerHTML = "";
-  items.forEach(function(name, i){
-    var div = document.createElement("div"); div.className = "item";
-    var row = document.createElement("div"); row.className = "row";
-    var span = document.createElement("span"); span.className = "name"; span.textContent = name;
-    var go = document.createElement("span"); go.className = "go"; go.textContent = "相場 ›";
-    var del = document.createElement("span"); del.className = "del"; del.textContent = "×";
-    del.addEventListener("click", function(e){
-      e.stopPropagation(); items.splice(i,1); saveItems(items); render();
-    });
-    row.appendChild(span); row.appendChild(go); row.appendChild(del);
-    div.appendChild(row);
-    if(PRICE_MEMO[name]){
-      var p = document.createElement("div");
-      p.className = "price" + (PRICE_MEMO[name].indexOf("出品なし") === 0 ? " none" : "");
-      p.textContent = "💰 " + PRICE_MEMO[name];
-      div.appendChild(p);
-    }
-    div.addEventListener("click", function(){ openFlea(name); });
+  document.getElementById("sortValue").className = sortMode==="value"?"on":"";
+  document.getElementById("sortAdded").className = sortMode==="added"?"on":"";
+  var list=document.getElementById("list"); list.innerHTML="";
+  sortedItems().forEach(function(name){
+    var div=document.createElement("div"); div.className="item";
+    var row=document.createElement("div"); row.className="row";
+    var span=document.createElement("span"); span.className="name"; span.textContent=name; row.appendChild(span);
+    var badge=badgeFor(name);
+    if(badge){ var b=document.createElement("span"); b.className="badge "+badge.cls; b.textContent=badge.text; row.appendChild(b); }
+    var edit=document.createElement("span"); edit.className="icon"; edit.textContent="✎";
+    edit.addEventListener("click",function(e){ e.stopPropagation(); var v=prompt("「"+name+"」の相場メモ（例：10個 ≒ 赤肥料2）\n空にすると消えます", myMemos[name]||""); if(v===null) return; if(v.trim()) myMemos[name]=v.trim(); else delete myMemos[name]; save("nouenMemos",myMemos); render(); });
+    var go=document.createElement("span"); go.className="go"; go.textContent="相場 ›";
+    var del=document.createElement("span"); del.className="icon"; del.textContent="×";
+    del.addEventListener("click",function(e){ e.stopPropagation(); items=items.filter(function(n){return n!==name;}); save("nouenItems2",items); render(); });
+    row.appendChild(edit); row.appendChild(go); row.appendChild(del); div.appendChild(row);
+    var memoText=myMemos[name]||(PRICE[name]&&PRICE[name].label);
+    if(memoText){ var p=document.createElement("div"); p.className="price"+(myMemos[name]?" mine":(PRICE[name].unit===null?" none":"")); p.textContent="💰 "+memoText; div.appendChild(p); }
+    div.addEventListener("click",function(){ openFlea(name); });
     list.appendChild(div);
   });
 }
+function remember(name){ name=name.trim(); if(!name) return; if(items.indexOf(name)===-1){ items.unshift(name); save("nouenItems2",items); } }
+var calcItem=document.getElementById("calcItem");
+Object.keys(PRICE).forEach(function(name){ if(PRICE[name].unit===null) return; var o=document.createElement("option"); o.value=name; o.textContent=name; calcItem.appendChild(o); });
+function calc(){
+  var name=calcItem.value; var qty=parseFloat(document.getElementById("calcQty").value); var out=document.getElementById("calcResult");
+  if(!name||isNaN(qty)||qty<0){ out.textContent="個数を入れると赤肥料換算が出ます"; return; }
+  var total=PRICE[name].unit*qty; var rounded=Math.round(total*100)/100;
+  out.textContent=name+" ×"+qty+" ≒ 赤肥料 "+rounded+(total<1?"（赤肥料1未満）":"");
+}
+calcItem.addEventListener("change",calc);
+document.getElementById("calcQty").addEventListener("input",calc);
+document.getElementById("sortValue").addEventListener("click",function(){ sortMode="value"; save("nouenSort",sortMode); render(); });
+document.getElementById("sortAdded").addEventListener("click",function(){ sortMode="added"; save("nouenSort",sortMode); render(); });
+document.getElementById("searchBtn").addEventListener("click",function(){ var v=document.getElementById("q").value; remember(v); openFlea(v); });
+document.getElementById("q").addEventListener("keydown",function(e){ if(e.key==="Enter"){ remember(e.target.value); openFlea(e.target.value); } });
+document.getElementById("addBtn").addEventListener("click",function(){ var v=document.getElementById("newItem").value.trim(); if(!v) return; remember(v); render(); document.getElementById("newItem").value=""; });
 render();
-
-document.getElementById("searchBtn").addEventListener("click", function(){
-  openFlea(document.getElementById("q").value);
-});
-document.getElementById("q").addEventListener("keydown", function(e){
-  if(e.key === "Enter") openFlea(e.target.value);
-});
-document.getElementById("addBtn").addEventListener("click", function(){
-  var v = document.getElementById("newItem").value.trim();
-  if(!v) return;
-  if(items.indexOf(v) === -1){ items.unshift(v); saveItems(items); render(); }
-  document.getElementById("newItem").value = "";
-});
 </script>
 </body>
 </html>
