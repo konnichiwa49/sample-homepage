@@ -12,13 +12,15 @@
   .search{display:flex;gap:8px;margin-bottom:18px}
   .search input{flex:1;padding:13px 14px;font-size:16px;border:2px solid #a8c66c;border-radius:12px;background:#fff;outline:none}
   .search button{padding:13px 18px;font-size:15px;font-weight:bold;color:#fff;background:#7cb342;border:none;border-radius:12px;cursor:pointer}
-  .search button:active{background:#689f38}
   h2{font-size:14px;color:#5a6e3a;margin:18px 0 8px}
-  .item{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #d8e6bc;border-radius:12px;padding:13px 14px;margin-bottom:8px;cursor:pointer}
+  .item{background:#fff;border:1.5px solid #d8e6bc;border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
   .item:active{background:#eef6da}
-  .item .name{flex:1;font-size:16px}
-  .item .go{color:#7cb342;font-weight:bold;font-size:14px}
-  .item .del{color:#c0c8a8;font-size:18px;padding:2px 6px}
+  .row{display:flex;align-items:center;gap:10px}
+  .name{flex:1;font-size:16px}
+  .go{color:#7cb342;font-weight:bold;font-size:14px}
+  .del{color:#c0c8a8;font-size:18px;padding:2px 6px}
+  .price{font-size:13px;color:#8a6d1f;margin-top:4px}
+  .price.none{color:#a8b08a}
   .add{display:flex;gap:8px;margin-top:10px}
   .add input{flex:1;padding:11px 12px;font-size:15px;border:1.5px dashed #a8c66c;border-radius:12px;background:#fff;outline:none}
   .add button{padding:11px 16px;font-size:14px;color:#5a7a2a;background:#e4f0cc;border:none;border-radius:12px;cursor:pointer}
@@ -27,10 +29,10 @@
 </head>
 <body>
 <h1>🌱 ホッコリーナ フリマ相場チェッカー</h1>
-<p class="sub">アイテムをタップすると、フリマの出品一覧がすぐ開きます</p>
+<p class="sub">タップでフリマ出品一覧へ直行 ／ 相場は赤肥料・檻換算</p>
 
 <div class="search">
-  <input id="q" type="text" placeholder="アイテム名を入力（ひらがな/カタカナ2文字以上）">
+  <input id="q" type="text" placeholder="アイテム名（ひらがな/カタカナ2文字以上）">
   <button id="searchBtn">相場を見る</button>
 </div>
 
@@ -42,21 +44,34 @@
 </div>
 
 <div class="note">
-  ・フリマはお金ではなく物々交換です。「○○×10 → おにぎり×1」のような出品が並びます<br>
-  ・相場の見方：同じ交換希望アイテム（おにぎり等）で比べると分かりやすいです<br>
+  ・基本通貨：赤肥料＝小銭、檻（獣用オリ）＝お札<br>
+  ・赤肥料1未満のアイテムは、ほぼ無価値として扱われます<br>
+  ・相場メモは調べた時点の出品から換算した目安です（2026/12/13調べ）<br>
+  ・漢字のアイテム名は、ひらがな読みで検索してください（例：鏡餅→かがみもち）<br>
   ・モバゲーにログインした状態のブラウザで開いてください
 </div>
 
 <script>
-var DEFAULT_ITEMS = ["きのこスープ","キャンディバスケット","鏡餅","パンプキンシュー","ねこちょこ","金木犀の花びらジャム","チェリーパイ","ローズケーキ","おにぎり"];
+// 相場メモ（調べた時点の出品から換算）
+var PRICE_MEMO = {
+  "ローズケーキ": "1個 ≒ 赤肥料1（出品1件）",
+  "金木犀の花びらジャム": "5個 ≒ 赤肥料5＋檻1 → 1個で赤肥料1超え（出品1件）",
+  "きのこスープ": "100個 ≒ 赤肥料3 → 1個は赤肥料1未満（出品2件）",
+  "パンプキンシュー": "100個 ≒ 赤肥料3 → 1個は赤肥料1未満（出品2件）",
+  "キャンディバスケット": "100個 ≒ 赤肥料1 → 1個は赤肥料1未満（出品7件）",
+  "鏡餅": "出品なし（相場不明）",
+  "ねこちょこ": "出品なし（相場不明）",
+  "チェリーパイ": "出品なし（相場不明）"
+};
+var DEFAULT_ITEMS = ["ローズケーキ","金木犀の花びらジャム","きのこスープ","パンプキンシュー","キャンディバスケット","鏡餅","ねこちょこ","チェリーパイ","おにぎり"];
 function loadItems(){
   try{
-    var saved = JSON.parse(localStorage.getItem("nouenItems") || "null");
+    var saved = JSON.parse(localStorage.getItem("nouenItems2") || "null");
     if(Array.isArray(saved)) return saved;
   }catch(e){}
   return DEFAULT_ITEMS.slice();
 }
-function saveItems(items){ try{ localStorage.setItem("nouenItems", JSON.stringify(items)); }catch(e){} }
+function saveItems(items){ try{ localStorage.setItem("nouenItems2", JSON.stringify(items)); }catch(e){} }
 var items = loadItems();
 
 function fleaUrl(name){
@@ -68,16 +83,22 @@ function render(){
   var list = document.getElementById("list");
   list.innerHTML = "";
   items.forEach(function(name, i){
-    var div = document.createElement("div");
-    div.className = "item";
+    var div = document.createElement("div"); div.className = "item";
+    var row = document.createElement("div"); row.className = "row";
     var span = document.createElement("span"); span.className = "name"; span.textContent = name;
     var go = document.createElement("span"); go.className = "go"; go.textContent = "相場 ›";
     var del = document.createElement("span"); del.className = "del"; del.textContent = "×";
     del.addEventListener("click", function(e){
-      e.stopPropagation();
-      items.splice(i,1); saveItems(items); render();
+      e.stopPropagation(); items.splice(i,1); saveItems(items); render();
     });
-    div.appendChild(span); div.appendChild(go); div.appendChild(del);
+    row.appendChild(span); row.appendChild(go); row.appendChild(del);
+    div.appendChild(row);
+    if(PRICE_MEMO[name]){
+      var p = document.createElement("div");
+      p.className = "price" + (PRICE_MEMO[name].indexOf("出品なし") === 0 ? " none" : "");
+      p.textContent = "💰 " + PRICE_MEMO[name];
+      div.appendChild(p);
+    }
     div.addEventListener("click", function(){ openFlea(name); });
     list.appendChild(div);
   });
