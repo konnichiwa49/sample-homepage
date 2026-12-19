@@ -33,8 +33,9 @@ button{border:0;background:none;cursor:pointer;outline:none}
 #ch{position:relative;display:flex;gap:8px;overflow-x:auto;padding:10px 20px 14px;flex:none;scrollbar-width:none}
 #ch::-webkit-scrollbar{display:none}
 #pl{position:absolute;left:0;top:0;border-radius:99px;background:linear-gradient(135deg,#5b95ff,#2f6df6);box-shadow:0 4px 14px rgba(47,109,246,.4),inset 0 1px 0 rgba(255,255,255,.4);transition:transform .3s cubic-bezier(.3,1.25,.5,1),width .3s cubic-bezier(.3,1.25,.5,1),opacity .2s;pointer-events:none}
-.c{position:relative;z-index:1;flex:none;padding:9px 18px;border-radius:99px;background:var(--card);box-shadow:var(--sh),inset 0 0 0 1px var(--ln);font-size:14px;font-weight:600;white-space:nowrap;transition:transform .12s,color .25s,scale .15s,background .15s}
+.c{-webkit-touch-callout:none;user-select:none;position:relative;z-index:1;flex:none;padding:9px 18px;border-radius:99px;background:var(--card);box-shadow:var(--sh),inset 0 0 0 1px var(--ln);font-size:14px;font-weight:600;white-space:nowrap;transition:transform .12s,color .25s,scale .15s,background .15s}
 .c.on{background:transparent;box-shadow:none;color:#fff}
+.c.cd{z-index:7;scale:1.08;background:linear-gradient(135deg,#5b95ff,#2f6df6);color:#fff;box-shadow:0 10px 24px rgba(47,109,246,.4);animation:none!important}
 .c.drop{scale:1.07;background:rgba(91,149,255,.22);color:#2f6df6;box-shadow:0 0 0 1.5px rgba(91,149,255,.65)}
 .c.p{background:none;box-shadow:none;border:1px dashed var(--sub);padding:8px 17px;color:var(--sub)}
 @keyframes jg{0%{transform:rotate(-1.4deg) translateY(.4px)}50%{transform:rotate(1.4deg) translateY(-.4px)}100%{transform:rotate(-1.4deg) translateY(.4px)}}
@@ -104,7 +105,7 @@ button{border:0;background:none;cursor:pointer;outline:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let db,items=[],folders=[],cur='all',editMode=false,cols=3;
+let db,items=[],folders=[],cur='all',editMode=false,cols=3,showAll=false;
 const openDB=()=>new Promise((ok,ng)=>{const r=indexedDB.open('bm',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)});
 const dbGet=k=>new Promise(ok=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result)});
 const dbPut=(k,v)=>new Promise(ok=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok});
@@ -129,12 +130,23 @@ function close(){
 }
 $('#sh').onclick=e=>{if(e.target.id==='sh')close()};
 
+function chipIds(){return[...(showAll?['all']:[]),...folders.map(f=>f.id),...(!showAll&&items.some(i=>!i.folder)?['']:[])]}
 function render(){
-  if(cur!=='all'&&!folders.some(f=>f.id===cur))cur='all';
+  const cids=chipIds();if(!cids.includes(cur))cur=cids.length?cids[0]:'all';
   const ch=$('#ch');ch.querySelectorAll('.c').forEach(c=>c.remove());
-  const chip=(id,name,cls,fn)=>{const b=document.createElement('button');b.className='c '+cls+(cur===id?' on':'');b.textContent=name;b.dataset.id=id;b.onclick=fn;ch.append(b)};
-  chip('all','すべて','a',()=>go('all'));
-  folders.forEach(f=>chip(f.id,f.name,'',()=>editMode?folderForm(f):go(f.id)));
+  const chip=(id,name,cls,fn)=>{
+    const b=document.createElement('button');b.className='c '+cls+(cur===id?' on':'');b.textContent=name;b.dataset.id=id;
+    b.onclick=()=>{if(!jd)fn()};
+    if(cls==='f'){
+      let t;b.onpointerdown=e=>{t=setTimeout(()=>{const was=editMode;setEdit(true);cdStart(b,e,was)},editMode?200:320)};
+      ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(t)));
+      b.oncontextmenu=e=>e.preventDefault();
+    }
+    ch.append(b);
+  };
+  if(showAll)chip('all','すべて','a',()=>go('all'));
+  folders.forEach(f=>chip(f.id,f.name,'f',()=>editMode?folderForm(f):go(f.id)));
+  if(!showAll&&items.some(i=>!i.folder))chip('','未分類','a',()=>go(''));
   chip('+','＋ フォルダ','p',()=>folderForm());
   pillTo();
   const g=$('#g');g.innerHTML='';document.body.classList.toggle('ed',editMode);
@@ -154,7 +166,7 @@ function tile(i){
   const im=new Image();im.onload=()=>{if(im.naturalWidth>16){const ic=a.firstChild;ic.textContent='';ic.style.background='#fff';ic.append(im)}};
   im.src=`https://www.google.com/s2/favicons?domain=${host}&sz=128`;
   let tm,lp=false;
-  a.onpointerdown=e=>{lp=false;tm=setTimeout(()=>{setEdit(true);dragStart(a,e)},editMode?200:320)};
+  a.onpointerdown=e=>{lp=false;tm=setTimeout(()=>{const was=editMode;setEdit(true);dragStart(a,e,was)},editMode?200:320)};
   ['pointerup','pointercancel','pointerleave'].forEach(e=>a.addEventListener(e,()=>clearTimeout(tm)));
   a.oncontextmenu=e=>e.preventDefault();
   a.onclick=e=>{e.preventDefault();if(jd)return;if(editMode){itemForm(i);return}window.open(i.url,'_blank','noopener')};
@@ -204,6 +216,8 @@ function menu(){
   <div class="sg" id="sc">${[2,3,4,5].map(n=>`<button data-n="${n}"${n===cols?' class="on"':''}>${n}列</button>`).join('')}</div>
   <div class="lb">テーマ</div>
   <div class="sg" id="st">${[['auto','自動'],['light','ライト'],['dark','ダーク']].map(([k,n])=>`<button data-n="${k}"${k===theme?' class="on"':''}>${n}</button>`).join('')}</div>
+  <div class="lb">「すべて」タブ</div>
+  <div class="sg" id="sa">${[['0','表示しない'],['1','表示する']].map(([k,n])=>`<button data-n="${k}"${(k==='1')===showAll?' class="on"':''}>${n}</button>`).join('')}</div>
   <div class="lb">データ</div>
   <div class="gr"><button class="b" id="ex">書き出し</button><button class="b" id="im">読み込み</button></div>
   <button class="b" id="rf">キャッシュ更新</button>
@@ -213,6 +227,7 @@ function menu(){
   });
   seg('sc',async n=>{cols=+n;await dbPut('cols',cols);render()});
   seg('st',async n=>{theme=n;applyTheme(n);await dbPut('theme',n)});
+  seg('sa',async n=>{showAll=n==='1';await dbPut('showAll',showAll);render()});
   $('#ex').onclick=()=>{
     const a=document.createElement('a'),d=new Date().toISOString().slice(0,10).replace(/-/g,'');
     a.href=URL.createObjectURL(new Blob([JSON.stringify({items,folders})],{type:'application/json'}));
@@ -235,7 +250,7 @@ function menu(){
   };
 }
 
-const order=()=>['all',...folders.map(f=>f.id)];
+const order=()=>chipIds();
 function go(id){
   const o=order(),dir=o.indexOf(id)>=o.indexOf(cur)?1:-1;
   if(id===cur)return;
@@ -258,8 +273,8 @@ function marquee(){
     if(d>1){n.classList.add('mq');s.style.setProperty('--d',-d+'px');s.style.animationDuration=Math.max(3,d/20+2.4)+'s'}
   });
 }
-let drag=null,jd=false;
-document.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
+let drag=null,jd=false,cdrag=null;
+document.addEventListener('touchmove',e=>{if(drag||cdrag)e.preventDefault()},{passive:false});
 function place(){
   const {a,gw,ox,oy,px,py}=drag,g=$('#g'),gr=g.getBoundingClientRect();
   gw.style.translate=`${px-ox}px ${py-oy}px`;
@@ -281,16 +296,16 @@ function place(){
   ts.forEach(t=>{if(t===a)return;const f=first.get(t),n=t.getBoundingClientRect(),dx=f.left-n.left,dy=f.top-n.top;
     if(dx||dy){t.style.transition='none';t.style.translate=`${dx}px ${dy}px`;t.offsetWidth;t.style.transition='translate .2s';t.style.translate='0 0'}});
 }
-function dragStart(a,e){
+function dragStart(a,e,was){
   const r=a.getBoundingClientRect(),gw=document.createElement('div'),gh=a.cloneNode(true);
   gw.className='gwrap';gw.dataset.c=cols;gh.classList.remove('dg');gh.style.width=r.width+'px';gh.style.height=r.height+'px';
   gw.append(gh);document.body.append(gw);
-  drag={a,gw,ox:e.clientX-r.left,oy:e.clientY-r.top,px:e.clientX,py:e.clientY,raf:0,tg:null};
+  drag={a,gw,ox:e.clientX-r.left,oy:e.clientY-r.top,px:e.clientX,py:e.clientY,raf:0,tg:null,was,sx:e.clientX,sy:e.clientY,moved:false};
   a.classList.add('dg');navigator.vibrate?.(12);
   addEventListener('pointermove',dragMove);addEventListener('pointerup',dragEnd);addEventListener('pointercancel',dragEnd);
   place();drag.raf=requestAnimationFrame(dragLoop);
 }
-function dragMove(e){if(!drag)return;drag.px=e.clientX;drag.py=e.clientY;place()}
+function dragMove(e){if(!drag)return;drag.px=e.clientX;drag.py=e.clientY;if(Math.abs(e.clientX-drag.sx)>6||Math.abs(e.clientY-drag.sy)>6)drag.moved=true;place()}
 function dragLoop(){
   if(!drag)return;
   const g=$('#g'),r=g.getBoundingClientRect(),y=drag.py;
@@ -300,7 +315,7 @@ function dragLoop(){
 }
 function dragEnd(){
   if(!drag)return;
-  const {a,gw,tg}=drag,g=$('#g'),t0=gw.firstChild;cancelAnimationFrame(drag.raf);drag=null;
+  const {a,gw,tg,was,moved}=drag,g=$('#g'),t0=gw.firstChild;cancelAnimationFrame(drag.raf);drag=null;
   removeEventListener('pointermove',dragMove);removeEventListener('pointerup',dragEnd);removeEventListener('pointercancel',dragEnd);
   document.querySelectorAll('#ch .c.drop').forEach(c=>c.classList.remove('drop'));
   jd=true;setTimeout(()=>jd=false,80);
@@ -324,6 +339,49 @@ function dragEnd(){
   items.forEach((x,k)=>{if(set.has(x.id))pos.push(k)});
   pos.forEach((k,n)=>items[k]=by.get(ids[n]));
   save();
+  if(was&&!moved){const it=items.find(x=>x.id===a.dataset.id);if(it)setTimeout(()=>itemForm(it),210)}
+}
+function cdPlace(){
+  const {c,ox,px}=cdrag,ch=$('#ch'),cr=ch.getBoundingClientRect();
+  const left=t=>cr.left+t.offsetLeft-ch.scrollLeft;
+  c.style.translate=`${px-ox-left(c)}px 0`;
+  const cs=[...ch.querySelectorAll('.c.f')];
+  const hit=cs.find(t=>t!==c&&px>=left(t)&&px<=left(t)+t.offsetWidth);
+  if(!hit)return;
+  const first=new Map(cs.map(t=>[t,t.getBoundingClientRect()]));
+  cs.indexOf(hit)>cs.indexOf(c)?hit.after(c):hit.before(c);
+  cs.forEach(t=>{if(t===c)return;const f=first.get(t),n=t.getBoundingClientRect(),dx=f.left-n.left;
+    if(dx){t.style.transition='none';t.style.translate=`${dx}px 0`;t.offsetWidth;t.style.transition='translate .2s';t.style.translate='0 0'}});
+  c.style.translate=`${px-ox-left(c)}px 0`;
+}
+function cdStart(c,e,was){
+  const r=c.getBoundingClientRect();
+  cdrag={c,ox:e.clientX-r.left,px:e.clientX,py:e.clientY,sx:e.clientX,sy:e.clientY,was,moved:false,raf:0};
+  c.classList.add('cd');$('#pl').style.opacity=0;navigator.vibrate?.(12);
+  addEventListener('pointermove',cdMove);addEventListener('pointerup',cdEnd);addEventListener('pointercancel',cdEnd);
+  cdrag.raf=requestAnimationFrame(cdLoop);
+}
+function cdMove(e){
+  if(!cdrag)return;cdrag.px=e.clientX;cdrag.py=e.clientY;
+  if(Math.abs(e.clientX-cdrag.sx)>6||Math.abs(e.clientY-cdrag.sy)>6)cdrag.moved=true;
+  cdPlace();
+}
+function cdLoop(){
+  if(!cdrag)return;
+  const ch=$('#ch'),r=ch.getBoundingClientRect(),x=cdrag.px;
+  const v=x<r.left+50?-(r.left+50-x)/4:x>r.right-50?(x-(r.right-50))/4:0;
+  if(v){ch.scrollLeft+=Math.max(-12,Math.min(12,v));cdPlace()}
+  cdrag.raf=requestAnimationFrame(cdLoop);
+}
+function cdEnd(){
+  if(!cdrag)return;
+  const {c,was,moved}=cdrag,id=c.dataset.id;cancelAnimationFrame(cdrag.raf);cdrag=null;
+  removeEventListener('pointermove',cdMove);removeEventListener('pointerup',cdEnd);removeEventListener('pointercancel',cdEnd);
+  jd=true;setTimeout(()=>jd=false,80);
+  const ids=[...$('#ch').querySelectorAll('.c.f')].map(x=>x.dataset.id);
+  folders.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
+  save();render();
+  if(was&&!moved){const f=folders.find(x=>x.id===id);if(f)setTimeout(()=>folderForm(f),60)}
 }
 function shareIn(){
   const q=new URLSearchParams(location.search),tx=q.get('text')||'',u=q.get('url')||(tx.match(/https?:\/\/\S+/)||[''])[0];
@@ -382,10 +440,11 @@ $('#mb').onclick=()=>{boost=.3;const s=$('#sh');if(s.classList.contains('on')&&s
 function setEdit(v){editMode=v;document.body.classList.toggle('ed',v)}
 $('#eb').onclick=()=>setEdit(false);
 $('#g').addEventListener('click',e=>{if(editMode&&e.target.id==='g')setEdit(false)});
+$('#ch').addEventListener('click',e=>{if(editMode&&e.target.id==='ch')setEdit(false)});
 
 (async()=>{
   db=await openDB();
-  items=await dbGet('items')||[];folders=await dbGet('folders')||[];cols=await dbGet('cols')||3;theme=await dbGet('theme')||'auto';applyTheme(theme);
+  items=await dbGet('items')||[];folders=await dbGet('folders')||[];cols=await dbGet('cols')||3;theme=await dbGet('theme')||'auto';applyTheme(theme);showAll=!!(await dbGet('showAll'));
   render();gear();plus();requestAnimationFrame(loop);shareIn();
   navigator.storage?.persist?.();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
