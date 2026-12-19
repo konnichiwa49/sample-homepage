@@ -111,7 +111,8 @@ const dbGet=k=>new Promise(ok=>{const q=db.transaction('kv').objectStore('kv').g
 const dbPut=(k,v)=>new Promise(ok=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok});
 const save=()=>Promise.all([dbPut('items',items),dbPut('folders',folders)]);
 
-let theme='auto';
+let theme='auto',br='';
+const BR={'':'自動',chrome:'Chrome','sbrowser':'Samsung Internet',edge:'Edge',firefox:'Firefox'},PK={chrome:'com.android.chrome',sbrowser:'com.sec.android.app.sbrowser',edge:'com.microsoft.emmx',firefox:'org.mozilla.firefox'};
 function applyTheme(t){
   const r=document.documentElement;t==='auto'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',t);
   try{localStorage.setItem('bm-theme',t)}catch(e){}
@@ -178,7 +179,7 @@ function openExt(u){
     if(/android/i.test(navigator.userAgent)){
       const x=new URL(u),p=x.protocol.slice(0,-1);
       if(p==='http'||p==='https'){
-        location.href=`intent://${x.host}${x.pathname}${x.search}#Intent;scheme=${p};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`;
+        location.href=`intent://${x.host}${x.pathname}${x.search}#Intent;scheme=${p};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE${br?';package='+PK[br]:''};end`;
         return;
       }
     }
@@ -228,6 +229,8 @@ function menu(){
   <div class="sg" id="sc">${[2,3,4,5].map(n=>`<button data-n="${n}"${n===cols?' class="on"':''}>${n}列</button>`).join('')}</div>
   <div class="lb">テーマ</div>
   <div class="sg" id="st">${[['auto','自動'],['light','ライト'],['dark','ダーク']].map(([k,n])=>`<button data-n="${k}"${k===theme?' class="on"':''}>${n}</button>`).join('')}</div>
+  <div class="lb">開くブラウザ</div>
+  <select id="sb">${Object.entries(BR).map(([k,n])=>`<option value="${k}"${k===br?' selected':''}>${n}</option>`).join('')}</select>
   <div class="lb">「すべて」タブ</div>
   <div class="sg" id="sa">${[['0','表示しない'],['1','表示する']].map(([k,n])=>`<button data-n="${k}"${(k==='1')===showAll?' class="on"':''}>${n}</button>`).join('')}</div>
   <div class="lb">データ</div>
@@ -240,6 +243,7 @@ function menu(){
   seg('sc',async n=>{cols=+n;await dbPut('cols',cols);render()});
   seg('st',async n=>{theme=n;applyTheme(n);await dbPut('theme',n)});
   seg('sa',async n=>{showAll=n==='1';await dbPut('showAll',showAll);render()});
+  $('#sb').onchange=async e=>{br=e.target.value;await dbPut('br',br)};
   $('#ex').onclick=()=>{
     const a=document.createElement('a'),d=new Date().toISOString().slice(0,10).replace(/-/g,'');
     a.href=URL.createObjectURL(new Blob([JSON.stringify({items,folders})],{type:'application/json'}));
@@ -456,7 +460,7 @@ $('#ch').addEventListener('click',e=>{if(editMode&&e.target.id==='ch')setEdit(fa
 
 (async()=>{
   db=await openDB();
-  items=await dbGet('items')||[];folders=await dbGet('folders')||[];cols=await dbGet('cols')||3;theme=await dbGet('theme')||'auto';applyTheme(theme);showAll=!!(await dbGet('showAll'));
+  items=await dbGet('items')||[];folders=await dbGet('folders')||[];cols=await dbGet('cols')||3;theme=await dbGet('theme')||'auto';applyTheme(theme);showAll=!!(await dbGet('showAll'));br=(await dbGet('br'))||'';
   render();gear();plus();requestAnimationFrame(loop);shareIn();
   navigator.storage?.persist?.();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
