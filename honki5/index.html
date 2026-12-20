@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}</style>
+<title>五分本気</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#11130f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="五分本気">
+
+<meta name="claude:search" content="A one-screen timer for five minutes of focused work with the phone put down. Press start, set the phone on a surface, and the round fails if the phone is tilted or moved or the screen is left. It rings after five minutes. Keeps a month calendar of successful and failed rounds with a day list, and has an adjustable motion sensitivity. Dark, minimal look. Also known as a five-minute challenge, focus timer or phone-down timer.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@200;300;400&family=Noto+Sans+JP:wght@300;400;500&display=swap">
+<style>
+/* Layout: one column. Header strip, a single large ring as the only control, today's tally pinned to the bottom. Calendar and settings open as full-screen sheets. */
+:root {
+  --ink: #11130f;
+  --ink2: #181b16;
+  --line: #2a2e27;
+  --paper: #ece8dd;
+  --mute: #8a8d82;
+  --brass: #c9a96b;
+  --bad: #d28f80;
+  --num: "Jost", "Helvetica Neue", Arial, sans-serif;
+  --jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body {
+  box-sizing: border-box;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--jp);
+  padding-block: 14px 18px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 1px solid var(--brass); outline-offset: 4px; }
+
+.top { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
+.mark { font-size: 13px; letter-spacing: .32em; color: var(--mute); font-weight: 300; }
+.right { display: flex; align-items: center; gap: 12px; }
+.chip { font-size: 11px; letter-spacing: .12em; color: var(--mute); border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; }
+.chip.on { color: var(--brass); border-color: #5a4d33; }
+.link { background: none; border: 0; padding: 6px 2px; font-size: 12px; letter-spacing: .24em; color: var(--mute); }
+.link:active { color: var(--brass); }
+.app:not([data-state="idle"]) .nav { visibility: hidden; }
+
+.stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; min-height: 360px; }
+.ring {
+  position: relative; width: min(78vw, 320px); aspect-ratio: 1; padding: 0;
+  border: 0; border-radius: 50%; background: radial-gradient(circle at 50% 38%, var(--ink2), var(--ink) 70%);
+}
+.ring:disabled { cursor: default; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.track { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.prog { fill: none; stroke: var(--brass); stroke-width: 2.5; stroke-linecap: round; }
+.center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.time { font-family: var(--num); font-weight: 200; font-size: clamp(60px, 21vw, 92px); letter-spacing: .02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.cap { font-size: 13px; letter-spacing: .28em; color: var(--brass); font-weight: 400; padding-left: .28em; }
+.app[data-state="running"] .cap { color: var(--mute); }
+
+.ghost { background: none; border: 1px solid var(--line); border-radius: 99px; padding: 12px 34px; font-size: 14px; letter-spacing: .2em; color: var(--mute); }
+.ghost:active { border-color: var(--brass); color: var(--paper); }
+.ghost.sm { padding: 9px 22px; font-size: 13px; }
+
+.log { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); padding-top: 16px; }
+.today { display: flex; flex-direction: column; gap: 6px; }
+.lbl { font-size: 11px; letter-spacing: .3em; color: var(--mute); }
+.nums { display: flex; gap: 16px; align-items: baseline; }
+.stat { display: flex; align-items: baseline; gap: 4px; }
+.stat b { font-family: var(--num); font-weight: 300; font-size: 30px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 11px; color: var(--mute); letter-spacing: .08em; }
+.stat.s b { color: var(--brass); }
+.stat.f b { color: var(--bad); }
+
+.sheet {
+  position: fixed; inset: 0; z-index: 20; background: rgba(17,19,15,.98);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center;
+  padding-block: calc(env(safe-area-inset-top, 0px) + 16px) calc(env(safe-area-inset-bottom, 0px) + 20px);
+  padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px));
+  overflow-y: auto;
+}
+.sheet h2 { margin: 0; font-weight: 300; font-size: clamp(26px, 8vw, 36px); letter-spacing: .12em; text-wrap: balance; }
+.sheet p { margin: 0; font-size: 14px; letter-spacing: .12em; color: var(--mute); }
+.sheet .big { font-family: var(--num); font-weight: 200; font-size: 72px; line-height: 1; color: var(--brass); }
+.row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.solid { background: var(--brass); color: var(--ink); border: 0; border-radius: 99px; padding: 13px 34px; font-size: 14px; letter-spacing: .2em; font-weight: 500; }
+.bad { color: var(--bad); }
+
+#alarm { border: 0; background: rgba(17,19,15,.98); width: 100%; height: 100%; position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+#alarm .pulse { width: 120px; height: 120px; border-radius: 50%; border: 2px solid var(--brass); animation: pulse 1.2s ease-out infinite; }
+#alarm h2 { margin: 0; font-weight: 300; font-size: 34px; letter-spacing: .3em; padding-left: .3em; }
+#alarm span { font-size: 13px; letter-spacing: .3em; color: var(--mute); }
+@keyframes pulse { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #alarm .pulse { animation: none; } }
+
+.panel { width: min(100%, 420px); display: flex; flex-direction: column; gap: 16px; text-align: left; margin-block: auto; }
+.panel .row { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
+.mtitle { font-family: var(--num), var(--jp); font-weight: 300; font-size: 22px; letter-spacing: .12em; }
+.msum { display: flex; gap: 16px; font-size: 12px; color: var(--mute); letter-spacing: .08em; flex-wrap: wrap; }
+.msum b { font-family: var(--num); font-weight: 400; font-size: 18px; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.msum .s b { color: var(--brass); }
+.msum .f b { color: var(--bad); }
+.dow, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.dow { text-align: center; font-size: 10px; color: var(--mute); }
+.cell { min-width: 0; aspect-ratio: 1 / 1.15; background: var(--ink2); border: 1px solid transparent; border-radius: 6px; padding: 4px 0 3px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; font-size: 11px; color: var(--mute); }
+.cell.blank { background: none; pointer-events: none; }
+.cell.sel { border-color: var(--brass); }
+.cell.now .d { color: var(--brass); }
+.d { font-family: var(--num); }
+.cnt { display: flex; gap: 5px; font-family: var(--num); font-size: 12px; min-height: 15px; }
+.cnt .s { color: var(--brass); }
+.cnt .f { color: var(--bad); }
+.items { display: flex; flex-direction: column; }
+.item { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.item .r { color: var(--mute); text-align: right; }
+.item .ok { color: var(--brass); }
+.item .ng { color: var(--bad); }
+.empty { padding: 14px 0; font-size: 13px; color: var(--mute); }
+
+.set { width: min(100%, 320px); display: flex; flex-direction: column; gap: 14px; text-align: left; }
+.set input[type="range"] { width: 100%; accent-color: var(--brass); margin: 6px 0; }
+.ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--mute); letter-spacing: .1em; }
+.lvl { font-size: 20px; letter-spacing: .12em; color: var(--brass); }
+.seg { display: flex; gap: 8px; }
+.seg button { flex: 1; padding-inline: 8px; }
+.seg .on { border-color: var(--brass); color: var(--brass); }
+.tg, .mk, .bz { display: none; }
+
+/* 新デザイン: 文字盤。目盛りが進行に合わせて点灯する。元に戻すときは data-look="old" */
+:root[data-look="new"] { --ink: #0b0c0a; --ink2: #13150f; --line: #22251e; --brass: #d6b877; --mute: #85887d; }
+:root[data-look="new"] body { background-color: var(--ink); background-image: radial-gradient(120% 60% at 50% 28%, #181a13 0%, var(--ink) 68%); }
+:root[data-look="new"] .tg, :root[data-look="new"] .mk, :root[data-look="new"] .bz { display: block; }
+:root[data-look="new"] .bz { fill: none; stroke: var(--line); stroke-width: 1; }
+:root[data-look="new"] .tk { stroke: var(--line); stroke-width: 1.2; stroke-linecap: round; }
+:root[data-look="new"] .tk.mj { stroke: #363a30; stroke-width: 1.6; }
+:root[data-look="new"] .tk.lit { stroke: var(--brass); }
+:root[data-look="new"] .mk { fill: var(--brass); filter: drop-shadow(0 0 5px rgba(214,184,119,.85)); transform-origin: 150px 150px; transform-box: view-box; }
+:root[data-look="new"] .track { stroke: var(--line); stroke-width: 1; }
+:root[data-look="new"] .prog { stroke-width: 2; filter: drop-shadow(0 0 4px rgba(214,184,119,.45)); }
+:root[data-look="new"] .ring { background: radial-gradient(circle at 50% 30%, #171910, #0b0c0a 72%); box-shadow: inset 0 0 0 1px var(--line), inset 0 24px 60px rgba(214,184,119,.04); }
+:root[data-look="new"] .time { font-weight: 200; letter-spacing: .04em; }
+:root[data-look="new"] .cap { font-size: 12px; letter-spacing: .36em; padding-left: .36em; }
+:root[data-look="new"] .mark { color: var(--brass); letter-spacing: .4em; }
+:root[data-look="new"] .ghost { border-color: #2c3027; }
+:root[data-look="new"] .solid { background: linear-gradient(180deg, #e3c98f, #c3a15c); color: #17140a; box-shadow: 0 0 28px rgba(214,184,119,.16); }
+</style>
+
+<main class="app" id="app" data-state="idle">
+  <header class="top">
+    <span class="mark">五分本気</span>
+    <div class="right">
+      <span class="chip" id="sens" hidden></span>
+      <button class="link nav" id="openSet" type="button">設定</button>
+    </div>
+  </header>
+
+  <section class="stage">
+    <button class="ring" id="ring" type="button" aria-label="本気を出す">
+      <svg viewBox="0 0 300 300" aria-hidden="true">
+        <circle class="bz" cx="150" cy="150" r="149"></circle>
+        <circle class="track" cx="150" cy="150" r="138"></circle>
+        <g class="tg" id="ticks"></g>
+        <circle class="prog" id="prog" cx="150" cy="150" r="138"></circle>
+        <circle class="mk" id="mk" cx="288" cy="150" r="4.5"></circle>
+      </svg>
+      <span class="center">
+        <span class="time" id="time">5:00</span>
+        <span class="cap" id="cap">本気を出す</span>
+      </span>
+    </button>
+    <button class="ghost" id="cancel" type="button" hidden>中止</button>
+  </section>
+
+  <section class="log">
+    <div class="today">
+      <span class="lbl">今日</span>
+      <div class="nums">
+        <div class="stat s"><b id="nC">0</b><span>成功</span></div>
+        <div class="stat f"><b id="nF">0</b><span>失敗</span></div>
+        <div class="stat"><b id="nM">0</b><span>分</span></div>
+      </div>
+    </div>
+    <button class="ghost sm nav" id="openRec" type="button">記録</button>
+  </section>
+</main>
+
+<button id="alarm" type="button" hidden>
+  <div class="pulse"></div>
+  <h2>時間です</h2>
+  <span>タップで止める</span>
+</button>
+
+<div class="sheet" id="okv" hidden>
+  <p>五分本気</p>
+  <h2>おめでとうございます</h2>
+  <div class="big">5</div>
+  <p id="okT"></p>
+  <button class="solid" id="okClose" type="button">閉じる</button>
+</div>
+
+<div class="sheet" id="ngv" hidden>
+  <p>五分本気</p>
+  <h2 class="bad">失敗</h2>
+  <p id="ngWhy"></p>
+  <div class="row">
+    <button class="solid" id="ngRetry" type="button">もう一度</button>
+    <button class="ghost" id="ngBack" type="button">戻る</button>
+  </div>
+</div>
+
+<div class="sheet" id="setv" hidden>
+  <div class="set">
+    <h2 style="text-align:center">設定</h2>
+    <span class="lbl">感度</span>
+    <span class="lvl" id="lvlName">標準</span>
+    <input id="lvl" type="range" min="1" max="5" step="1" value="3" aria-label="感度">
+    <div class="ends"><span>厳しい</span><span>ゆるい</span></div>
+    <span class="lbl" style="margin-top:10px">デザイン</span>
+    <div class="seg">
+      <button class="ghost sm" id="lkNew" type="button">新デザイン</button>
+      <button class="ghost sm" id="lkOld" type="button">元のデザイン</button>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:10px"><button class="solid" id="setClose" type="button">閉じる</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="recv" hidden>
+  <div class="panel">
+    <div class="row">
+      <button class="ghost sm" id="prevM" type="button">前月</button>
+      <span class="mtitle" id="mTitle"></span>
+      <button class="ghost sm" id="nextM" type="button">次月</button>
+    </div>
+    <div class="msum">
+      <span class="s">成功<b id="mS">0</b></span>
+      <span class="f">失敗<b id="mF">0</b></span>
+      <span>合計<b id="mM">0</b>分</span>
+      <span>成功率<b id="mR">-</b></span>
+    </div>
+    <div class="dow"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+    <div class="grid" id="grid"></div>
+    <div>
+      <span class="lbl" id="dTitle"></span>
+      <div class="items" id="items"></div>
+    </div>
+    <div class="row" style="justify-content:center"><button class="solid" id="recClose" type="button">閉じる</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var DUR = 300000, PREP = 10000, HITS = 4, C = 2 * Math.PI * 138;
+  var BASE = { tilt: 12, acc: 2.5, rate: 45 };
+  var FACT = [0.4, 0.7, 1, 1.6, 2.5], LVL = ["かなり厳しい", "厳しい", "標準", "ゆるい", "かなりゆるい"];
+  var KEY = "honki5.v1", CFG = "honki5.cfg", KEEP = 400 * 86400000;
+  var $ = function (id) { return document.getElementById(id); };
+  var app = $("app"), ring = $("ring"), prog = $("prog"), timeEl = $("time"), capEl = $("cap");
+  var st = "idle", phase = "prep", t0 = 0, timer = 0, lp = null, base = null, hits = 0, sensorOk = false;
+  var wl = null, actx = null, alarmTimer = 0, mem = [], level = 3, lim = null;
+  var vy = 0, vm = 0, sel = "";
+  var look = "new", ticks = [], litN = -1;
+
+  prog.style.strokeDasharray = C;
+  prog.style.strokeDashoffset = C;
+
+  /* ---- 保存 ---- */
+  function load() {
+    try { var v = JSON.parse(localStorage.getItem(KEY) || "[]"); if (Array.isArray(v)) return v; } catch (e) {}
+    return mem;
+  }
+  function add(rec) {
+    var cut = Date.now() - KEEP;
+    var list = load().concat([rec]).filter(function (r) { return r.t > cut; });
+    mem = list;
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function loadLevel() {
+    try { var v = parseInt(localStorage.getItem(CFG), 10); if (v >= 1 && v <= 5) level = v; } catch (e) {}
+  }
+  function saveLevel() { try { localStorage.setItem(CFG, String(level)); } catch (e) {} }
+  function dayKey(ms) { var d = new Date(ms); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function isOk(r) { return r.ok !== false; }
+
+  /* ---- 今日の集計 ---- */
+  function renderToday() {
+    var k = dayKey(Date.now()), s = 0, f = 0, m = 0;
+    load().forEach(function (r) {
+      if (dayKey(r.t) !== k) return;
+      if (isOk(r)) { s++; m += r.m || 5; } else f++;
+    });
+    $("nC").textContent = s; $("nF").textContent = f; $("nM").textContent = m;
+  }
+
+  /* ---- 記録カレンダー ---- */
+  function pad(n) { return ("0" + n).slice(-2); }
+  function clock(ms) { var d = new Date(ms); return d.getHours() + ":" + pad(d.getMinutes()); }
+  function held(sec) { return Math.floor(sec / 60) + ":" + pad(sec % 60); }
+  function el(tag, cls, text) {
+    var x = document.createElement(tag);
+    if (cls) x.className = cls;
+    if (text != null) x.textContent = text;
+    return x;
+  }
+
+  function renderRec() {
+    var map = {}, ts = 0, tf = 0, tm = 0;
+    load().forEach(function (r) {
+      var d = new Date(r.t);
+      if (d.getFullYear() !== vy || d.getMonth() !== vm) return;
+      var k = dayKey(r.t), o = map[k] || (map[k] = { s: 0, f: 0, items: [] });
+      o.items.push(r);
+      if (isOk(r)) { o.s++; ts++; tm += r.m || 5; } else { o.f++; tf++; }
+    });
+    $("mTitle").textContent = vy + "年" + (vm + 1) + "月";
+    $("mS").textContent = ts; $("mF").textContent = tf; $("mM").textContent = tm;
+    $("mR").textContent = ts + tf ? Math.round(ts / (ts + tf) * 100) + "%" : "-";
+
+    var grid = $("grid"), first = new Date(vy, vm, 1).getDay(), n = new Date(vy, vm + 1, 0).getDate();
+    var today = dayKey(Date.now()), i;
+    grid.textContent = "";
+    for (i = 0; i < first; i++) grid.appendChild(el("span", "cell blank"));
+    for (i = 1; i <= n; i++) {
+      (function (day) {
+        var k = vy + "-" + (vm + 1) + "-" + day, o = map[k];
+        var b = el("button", "cell" + (k === sel ? " sel" : "") + (k === today ? " now" : ""));
+        b.type = "button";
+        b.appendChild(el("span", "d", day));
+        var c = el("span", "cnt");
+        if (o && o.s) c.appendChild(el("span", "s", o.s));
+        if (o && o.f) c.appendChild(el("span", "f", o.f));
+        b.appendChild(c);
+        b.addEventListener("click", function () { sel = k; renderRec(); });
+        grid.appendChild(b);
+      })(i);
+    }
+
+    var parts = sel.split("-"), items = $("items");
+    $("dTitle").textContent = parts.length === 3 && +parts[0] === vy && +parts[1] === vm + 1
+      ? (vm + 1) + "月" + parts[2] + "日" : "";
+    items.textContent = "";
+    var list = (map[sel] && map[sel].items) || [];
+    if (!$("dTitle").textContent) return;
+    if (!list.length) { items.appendChild(el("div", "empty", "記録なし")); return; }
+    list.slice().sort(function (a, b) { return b.t - a.t; }).forEach(function (r) {
+      var row = el("div", "item"), l = el("span", null, clock(r.t) + "  "), res;
+      if (isOk(r)) {
+        res = el("span", "ok", "成功");
+        l.appendChild(res);
+        row.appendChild(l); row.appendChild(el("span", "r", (r.m || 5) + "分"));
+      } else {
+        res = el("span", "ng", "失敗");
+        l.appendChild(res);
+        row.appendChild(l); row.appendChild(el("span", "r", (r.why || "") + (r.s != null ? "  " + held(r.s) : "")));
+      }
+      items.appendChild(row);
+    });
+  }
+
+  function openRec() {
+    var n = new Date();
+    vy = n.getFullYear(); vm = n.getMonth(); sel = dayKey(n.getTime());
+    renderRec();
+    $("recv").hidden = false;
+  }
+  function moveMonth(d) {
+    vm += d;
+    if (vm < 0) { vm = 11; vy--; }
+    if (vm > 11) { vm = 0; vy++; }
+    sel = "";
+    renderRec();
+  }
+
+  /* ---- 感度 ---- */
+  function applyLevel() {
+    var f = FACT[level - 1];
+    lim = { tilt: BASE.tilt * f, acc: BASE.acc * f, rate: BASE.rate * f };
+    $("lvl").value = level;
+    $("lvlName").textContent = LVL[level - 1];
+  }
+
+  /* ---- 表示補助 ---- */
+  function fmt(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(s / 60) + ":" + pad(s % 60);
+  }
+  function setState(s) { st = s; app.setAttribute("data-state", s); }
+  function chip(on, text) {
+    var c = $("sens");
+    if (text == null) { c.hidden = true; return; }
+    c.hidden = false; c.textContent = text; c.className = "chip" + (on ? " on" : "");
+  }
+  function beep() {
+    if (!actx) return;
+    try {
+      var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+      o.type = "sine"; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.4);
+    } catch (e) {}
+  }
+  function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+
+  /* ---- 動き検知 ---- */
+  function onMotion(e) {
+    var g = e.accelerationIncludingGravity;
+    if (!g || g.x == null || g.y == null || g.z == null) return;
+    sensorOk = true;
+    var a = [g.x, g.y, g.z];
+    lp = lp ? lp.map(function (v, i) { return v + (a[i] - v) * 0.25; }) : a.slice();
+    if (st !== "running") return;
+    if (phase === "prep") { base = lp.slice(); return; }
+    if (!base) return;
+    var nb = Math.hypot(base[0], base[1], base[2]), nl = Math.hypot(lp[0], lp[1], lp[2]);
+    if (!nb || !nl) return;
+    var dot = base[0] * lp[0] + base[1] * lp[1] + base[2] * lp[2];
+    var ang = Math.acos(Math.min(1, Math.max(-1, dot / (nb * nl)))) * 180 / Math.PI;
+    var dev = Math.abs(Math.hypot(a[0], a[1], a[2]) - nb);
+    var r = e.rotationRate, rate = r ? Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0) : 0;
+    hits = (ang > lim.tilt || dev > lim.acc || rate > lim.rate) ? hits + 1 : 0;
+    if (hits >= HITS) fail("動きを検知しました");
+  }
+
+  /* ---- 進行 ---- */
+  function stopRun() {
+    clearInterval(timer);
+    window.removeEventListener("devicemotion", onMotion);
+    if (wl) { try { wl.release(); } catch (e) {} wl = null; }
+  }
+
+  function tick() {
+    var el2 = Date.now() - t0;
+    if (phase === "prep" && el2 >= PREP) {
+      phase = "watch";
+      chip(sensorOk, sensorOk ? "ジャイロ 有効" : "ジャイロ 無効");
+    }
+    timeEl.textContent = fmt(DUR - el2);
+    prog.style.strokeDashoffset = C * (1 - Math.min(1, el2 / DUR));
+    mark(el2 / DUR);
+    capEl.textContent = phase === "prep" ? "置いてください " + Math.ceil((PREP - el2) / 1000) : "集中中";
+    if (el2 >= DUR) done();
+  }
+
+  async function start() {
+    if (st !== "idle") return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { actx = actx || new AC(); if (actx.resume) actx.resume(); }
+    } catch (e) {}
+    try {
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        await DeviceMotionEvent.requestPermission();
+      }
+    } catch (e) {}
+    try {
+      if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { wl = l; }).catch(function () {});
+    } catch (e) {}
+    lp = null; base = null; hits = 0; sensorOk = false; phase = "prep";
+    t0 = Date.now();
+    setState("running");
+    ring.disabled = true;
+    $("cancel").hidden = false;
+    chip(false, null);
+    window.addEventListener("devicemotion", onMotion);
+    tick();
+    timer = setInterval(tick, 200);
+  }
+
+  function toIdle() {
+    ["alarm", "okv", "ngv"].forEach(function (id) { $(id).hidden = true; });
+    setState("idle");
+    ring.disabled = false;
+    $("cancel").hidden = true;
+    timeEl.textContent = "5:00";
+    capEl.textContent = "本気を出す";
+    prog.style.strokeDashoffset = C;
+    mark(0);
+    chip(false, null);
+    renderToday();
+  }
+
+  function cancel() {
+    if (st !== "running") return;
+    if (phase === "watch") { fail("中止"); return; }
+    stopRun();
+    toIdle();
+  }
+
+  function fail(why) {
+    if (st !== "running") return;
+    var sec = Math.min(299, Math.floor((Date.now() - t0) / 1000));
+    stopRun();
+    setState("failed");
+    if (phase === "watch") add({ t: Date.now(), m: 0, ok: false, why: why, s: sec });
+    renderToday();
+    $("ngWhy").textContent = why;
+    $("ngv").hidden = false;
+    buzz([120, 60, 120]);
+  }
+
+  function done() {
+    if (st !== "running") return;
+    stopRun();
+    setState("alarm");
+    add({ t: Date.now(), m: 5, ok: true, s: 300 });
+    renderToday();
+    $("alarm").hidden = false;
+    beep(); buzz([400, 200, 400]);
+    alarmTimer = setInterval(function () { beep(); buzz([400, 200, 400]); }, 1000);
+  }
+
+  function stopAlarm() {
+    if (st !== "alarm") return;
+    clearInterval(alarmTimer);
+    buzz(0);
+    $("alarm").hidden = true;
+    $("okT").textContent = "今日 成功" + $("nC").textContent + "回 ・ " + $("nM").textContent + "分";
+    $("okv").hidden = false;
+    setState("ok");
+  }
+
+  /* ---- 操作 ---- */
+  ring.addEventListener("click", start);
+  $("cancel").addEventListener("click", cancel);
+  $("alarm").addEventListener("click", stopAlarm);
+  $("okClose").addEventListener("click", toIdle);
+  $("ngBack").addEventListener("click", toIdle);
+  $("ngRetry").addEventListener("click", function () { toIdle(); start(); });
+  $("openRec").addEventListener("click", openRec);
+  $("recClose").addEventListener("click", function () { $("recv").hidden = true; });
+  $("prevM").addEventListener("click", function () { moveMonth(-1); });
+  $("nextM").addEventListener("click", function () { moveMonth(1); });
+  $("openSet").addEventListener("click", function () { $("setv").hidden = false; });
+  $("setClose").addEventListener("click", function () { $("setv").hidden = true; });
+  $("lvl").addEventListener("input", function () {
+    level = parseInt(this.value, 10) || 3;
+    applyLevel(); saveLevel();
+  });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) fail("画面を離れました"); });
+  window.addEventListener("pagehide", function () { fail("画面を離れました"); });
+
+  /* ---- デザイン ---- */
+  var NS = "http://www.w3.org/2000/svg", mk = $("mk");
+  (function buildTicks() {
+    var g = $("ticks"), i, a, c, s, r1, ln;
+    for (i = 0; i < 60; i++) {
+      a = i * Math.PI / 30; c = Math.cos(a); s = Math.sin(a);
+      r1 = i % 5 === 0 ? 113 : 121;
+      ln = document.createElementNS(NS, "line");
+      ln.setAttribute("x1", (150 + c * r1).toFixed(2));
+      ln.setAttribute("y1", (150 + s * r1).toFixed(2));
+      ln.setAttribute("x2", (150 + c * 131).toFixed(2));
+      ln.setAttribute("y2", (150 + s * 131).toFixed(2));
+      ln.setAttribute("class", "tk" + (i % 5 === 0 ? " mj" : ""));
+      g.appendChild(ln); ticks.push(ln);
+    }
+  })();
+  function mark(p) {
+    p = Math.max(0, Math.min(1, p));
+    mk.style.transform = "rotate(" + (p * 360) + "deg)";
+    var n = Math.floor(p * 60), i;
+    if (n === litN) return;
+    for (i = 0; i < 60; i++) ticks[i].classList.toggle("lit", i < n);
+    litN = n;
+  }
+  function setLook(v, keep) {
+    look = v === "old" ? "old" : "new";
+    document.documentElement.setAttribute("data-look", look);
+    $("lkNew").classList.toggle("on", look === "new");
+    $("lkOld").classList.toggle("on", look === "old");
+    if (!keep) { try { localStorage.setItem("honki5.look", look); } catch (e) {} }
+  }
+  $("lkNew").addEventListener("click", function () { setLook("new"); });
+  $("lkOld").addEventListener("click", function () { setLook("old"); });
+
+  loadLevel();
+  applyLevel();
+  renderToday();
+  try { setLook(localStorage.getItem("honki5.look") || "new", true); } catch (e) { setLook("new", true); }
+  mark(0);
+})();
+</script>
+
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));</script>
+</body></html>
