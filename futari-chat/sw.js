@@ -1,4 +1,4 @@
-const CACHE = 'futari-chat-v4';
+const CACHE = 'futari-chat-v5';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'])).then(() => self.skipWaiting()));
 });

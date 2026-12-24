@@ -123,6 +123,15 @@ textarea:focus{border-color:var(--a)}
 #account button{width:100%;padding:12px}
 #logoutBtn{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
 #account .note{font-size:11px;opacity:.55;margin:12px 0 0}
+#sheet{width:324px}
+#sheet .wide{grid-column:1/-1}
+#stamps{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#stamps button{border-radius:16px;padding:7px 0;font-size:21px;line-height:1.2}
+#stamps button.sel{border-color:var(--c);background:#38bdf833;scale:1.12}
+#stampSend{grid-column:1/-1;border-radius:20px;padding:11px;font-size:14px;background:linear-gradient(135deg,var(--a),var(--b));opacity:.45}
+#stampSend.ready{opacity:1}
+.bubble.big{font-size:64px;line-height:1.25;padding:14px 22px;letter-spacing:4px}
+.bubble.big .ch{animation:jelly .7s var(--spring) backwards}
 @media(prefers-reduced-motion:reduce){*,body::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -147,6 +156,8 @@ textarea:focus{border-color:var(--a)}
     <button data-cmd="camera"><b>📷</b>カメラ</button>
     <button data-cmd="install"><b>📲</b>アプリ追加</button>
     <button data-cmd="notify"><b>🔔</b>通知</button>
+    <div id="stamps"></div>
+    <button id="stampSend">顔文字を送る（最大3つ）</button>
   </div>
   <button id="plus" aria-label="メニュー"><span>＋</span></button>
   <textarea id="text" rows="1" placeholder="メッセージ"></textarea>
@@ -347,7 +358,8 @@ function add(msg, quiet = false){
   const mine = msg.sender === me, stick = mine || nearBottom();
   const row = document.createElement('div'), bubble = document.createElement('div'), info = document.createElement('div');
   row.className = 'row' + (mine ? ' me' : '') + (msg.pending ? ' sending' : '');
-  bubble.className = 'bubble'; info.className = 'meta';
+  bubble.className = 'bubble' + (msg.type === 'text' && split(msg.body).length <= 3 && /^(\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*)+$/u.test(msg.body.replace(/\s/g,'')) && !/[0-9#*]/.test(msg.body) ? ' big' : '');
+  info.className = 'meta';
   bubble.append(...content(msg, quiet));
   bubble.style.animationDelay = -Math.random() * 5 + 's';
   info.textContent = meta(msg);
@@ -731,6 +743,36 @@ muteBtn.onclick = () => {
   roomUI();
 };
 addEventListener('pagehide', () => leaveRoom());
+
+
+/* ===== 顔文字スタンプ（最大3つ、大きく送れる） ===== */
+const STAMPS = ['😊','😆','🥰','😍','😘','🥺','😢','😭','😱','😴','🤔','😎','🥳','😇','🙏','👍','👏','🫶','❤️','💕','✨','🎉','🔥','💯','🌙','⭐','🍰','☕','🐱','🐶'];
+let picked = [];
+const stampsBox = $('#stamps'), stampSend = $('#stampSend');
+STAMPS.forEach(e => {
+  const b = document.createElement('button');
+  b.textContent = e; b.type = 'button';
+  b.onclick = () => {
+    if(picked.length >= 3) return toast('3つまでです');
+    picked.push(e);
+    b.classList.add('sel');
+    setTimeout(() => b.classList.remove('sel'), 350);
+    stampSend.textContent = picked.join('') + ' を送る';
+    stampSend.classList.add('ready');
+    navigator.vibrate?.(12);
+  };
+  stampsBox.append(b);
+});
+stampSend.onclick = async () => {
+  if(!picked.length) return toast('顔文字を選んでください');
+  const body = picked.join('');
+  picked = []; stampSend.textContent = '顔文字を送る（最大3つ）'; stampSend.classList.remove('ready');
+  toggleSheet(false);
+  const msg = draft('text', body, {pending:true});
+  add(msg);
+  try{ await post(msg); }
+  catch{ remove(msg.id); toast('送信できませんでした'); }
+};
 
 /* ===== PWA ===== */
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
