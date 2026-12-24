@@ -113,6 +113,16 @@ textarea:focus{border-color:var(--a)}
 #roomBar .btns{display:flex;gap:8px;margin-top:2px}
 #leaveBtn{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
 #muteBtn.muted{background:linear-gradient(135deg,#f59e0b,#f43f5e)}
+#peer{cursor:pointer}
+#peer b::after{content:" ▾";font-size:11px;opacity:.55}
+#account{width:min(88vw,340px);margin:auto;padding:22px;color:#fff;border:1px solid var(--line);border-radius:30px;background:#1c1f36f5;box-shadow:0 24px 60px #000b;backdrop-filter:blur(22px)}
+#account::backdrop{background:#05060fb8;backdrop-filter:blur(4px)}
+#account h2{font-size:17px;margin-bottom:4px}
+#account p{font-size:12.5px;opacity:.72;margin-bottom:16px;line-height:1.7}
+#account .row2{display:flex;flex-direction:column;gap:9px}
+#account button{width:100%;padding:12px}
+#logoutBtn{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
+#account .note{font-size:11px;opacity:.55;margin:12px 0 0}
 @media(prefers-reduced-motion:reduce){*,body::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -146,6 +156,15 @@ textarea:focus{border-color:var(--a)}
 <div id="menu" popover="manual"><button id="copy">コピー</button><button id="del">削除</button></div>
 <dialog id="viewer"><button id="close">閉じる</button><div></div></dialog>
 <div id="toast" hidden></div>
+<dialog id="account">
+  <h2>この部屋の設定</h2>
+  <p id="accountInfo"></p>
+  <div class="row2">
+    <button id="logoutBtn">ログアウト（合言葉を入れ直す）</button>
+    <button id="accountClose">閉じる</button>
+  </div>
+  <p class="note">ログアウトしてもメッセージは消えません。同じ合言葉で入り直せば続きが見られます。</p>
+</dialog>
 <form id="setup" hidden>
   <input id="pass" type="password" placeholder="ふたりの合言葉（4文字以上）" minlength="4" required autocomplete="off">
   <div><button value="a">Aで始める</button><button value="b">Bで始める</button></div>
@@ -203,8 +222,20 @@ $('#setup').onsubmit = async e => {
   $('#setup').hidden = true;
   start();
 };
-$('#peer').onclick = () => {
-  if(!confirm('合言葉とA・Bを設定し直しますか？')) return;
+const account = $('#account');
+function openAccount(){
+  $('#accountInfo').textContent = me
+    ? 'いまは「' + me.toUpperCase() + '」として入っています。相手と合言葉がずれてすれ違っているときは、ログアウトして入れ直してください。'
+    : 'まだ合言葉を入れていません。';
+  account.showModal();
+}
+$('#peer').onclick = openAccount;
+$('#orb').onclick = openAccount;
+$('#accountClose').onclick = () => account.close();
+account.onclick = e => { if(e.target === account) account.close(); };
+$('#logoutBtn').onclick = () => {
+  if(!confirm('ログアウトして、合言葉とA・Bを設定し直しますか？')) return;
+  leaveRoom?.(true);
   save('room',''); save('me',''); location.reload();
 };
 
