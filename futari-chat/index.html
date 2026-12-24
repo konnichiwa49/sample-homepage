@@ -95,11 +95,24 @@ textarea:focus{border-color:var(--a)}
 @keyframes shake{25%{translate:-5px 0}75%{translate:5px 0}}
 #callBtn{flex-shrink:0;width:48px;height:48px;padding:0;font-size:21px;margin-left:auto}
 #callBtn.live{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
-#callBar{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));translate:-50%;z-index:6;display:flex;gap:10px;align-items:center;background:#23263ff2;border:1px solid var(--line);border-radius:99px;padding:8px 8px 8px 18px;box-shadow:0 14px 36px #0008;white-space:nowrap}
-#callBar b{font-size:14px}
-#callBar button{padding:8px 16px}
-#answerBtn{background:linear-gradient(135deg,#10b981,#38bdf8)}
-#hangBtn{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
+#roomBar{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));translate:-50% -16px;z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;background:#1c1f36e8;border:1px solid var(--line);border-radius:30px;padding:16px 22px 14px;box-shadow:0 18px 44px #000a,0 0 34px -8px var(--a);backdrop-filter:blur(20px) saturate(1.4);opacity:0;scale:.9;transition:opacity .3s var(--ease),scale .45s var(--spring),translate .45s var(--spring);white-space:nowrap}
+#roomBar.show{opacity:1;scale:1;translate:-50% 0}
+#roomBar .orbs{display:flex;align-items:center;gap:14px}
+#roomBar .orb2{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;color:#fff;transition:.5s}
+#roomBar .orb2.me{background:linear-gradient(135deg,var(--a),var(--c));box-shadow:0 0 22px -4px var(--a)}
+#roomBar .orb2.peer{background:linear-gradient(135deg,var(--b),var(--a));filter:grayscale(1);opacity:.35;scale:.85}
+#roomBar.live .orb2.peer{filter:none;opacity:1;scale:1;box-shadow:0 0 22px -4px var(--b);animation:float 3s ease-in-out infinite}
+#roomBar .waves{display:flex;gap:3px;align-items:center;height:18px}
+#roomBar .waves i{width:3px;border-radius:2px;background:var(--c);height:5px;opacity:.35}
+#roomBar.live .waves i{opacity:1;animation:wave 1s ease-in-out infinite}
+#roomBar .waves i:nth-child(2){animation-delay:.12s}#roomBar .waves i:nth-child(3){animation-delay:.24s}
+#roomBar .waves i:nth-child(4){animation-delay:.36s}#roomBar .waves i:nth-child(5){animation-delay:.48s}
+@keyframes wave{50%{height:17px}}
+#roomBar b{font-size:14px}
+#roomBar small{font-size:11.5px;opacity:.7}
+#roomBar .btns{display:flex;gap:8px;margin-top:2px}
+#leaveBtn{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
+#muteBtn.muted{background:linear-gradient(135deg,#f59e0b,#f43f5e)}
 @media(prefers-reduced-motion:reduce){*,body::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -107,9 +120,13 @@ textarea:focus{border-color:var(--a)}
 <header>
   <canvas id="orb" width="168" height="168"></canvas>
   <div id="peer"><b>相手</b><small id="status">接続中</small></div>
-  <button id="callBtn" aria-label="音声通話">📞</button>
+  <button id="callBtn" aria-label="通話の部屋">🎙</button>
 </header>
-<div id="callBar" hidden><b id="callText"></b><button id="answerBtn" hidden>応答</button><button id="hangBtn">切る</button></div>
+<div id="roomBar" hidden>
+  <div class="orbs"><div class="orb2 me" id="orbMe">A</div><div class="waves"><i></i><i></i><i></i><i></i><i></i></div><div class="orb2 peer" id="orbPeer">B</div></div>
+  <b id="roomText">通話の部屋</b><small id="roomSub"></small>
+  <div class="btns"><button id="muteBtn">🎙 ミュート</button><button id="leaveBtn">部屋を出る</button></div>
+</div>
 <audio id="remoteAudio" autoplay></audio>
 <main id="list"><div class="row" id="typing" hidden><div class="bubble"></div><div class="meta">👁</div></div></main>
 <footer>
@@ -130,7 +147,7 @@ textarea:focus{border-color:var(--a)}
 <dialog id="viewer"><button id="close">閉じる</button><div></div></dialog>
 <div id="toast" hidden></div>
 <form id="setup" hidden>
-  <input id="pass" type="password" placeholder="ふたりの合言葉（12文字以上）" minlength="12" required autocomplete="off">
+  <input id="pass" type="password" placeholder="ふたりの合言葉（4文字以上）" minlength="4" required autocomplete="off">
   <div><button value="a">Aで始める</button><button value="b">Bで始める</button></div>
 </form>
 
@@ -563,103 +580,126 @@ $('#file').onchange = e => { sendFile(e.target.files[0]); e.target.value = ''; }
 addEventListener('paste', e => [...e.clipboardData.files].forEach(sendFile));
 
 
-/* ===== 音声通話（WebRTC、合図はSupabase経由） ===== */
-const callBtn = $('#callBtn'), callBar = $('#callBar'), callText = $('#callText'),
-      answerBtn = $('#answerBtn'), hangBtn = $('#hangBtn'), remoteAudio = $('#remoteAudio');
-let pc = null, localStream = null, callState = 'idle', ringTimer = 0, callStart = 0, clockTimer = 0;
+/* ===== 通話の部屋（入って待つと、相手が入った瞬間につながる） ===== */
+const callBtn = $('#callBtn'), roomBar = $('#roomBar'), roomText = $('#roomText'), roomSub = $('#roomSub'),
+      muteBtn = $('#muteBtn'), leaveBtn = $('#leaveBtn'), remoteAudio = $('#remoteAudio');
+let pc = null, localStream = null, inRoom = false, peerInRoom = false, connected = false,
+    roomStart = 0, clockTimer = 0, retryTimer = 0, muted = false;
 const ICE = {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+const iAmCaller = () => me === 'a'; // Aが発信側、Bが応答側で固定（同時入室でも衝突しない）
 
-function setCallUI(text, answering = false){
-  callBar.hidden = !text;
-  callText.textContent = text || '';
-  answerBtn.hidden = !answering;
-  callBtn.classList.toggle('live', !!text);
-  callBtn.textContent = text ? '📵' : '📞';
+function roomUI(){
+  roomBar.hidden = !inRoom;
+  requestAnimationFrame(() => roomBar.classList.toggle('show', inRoom));
+  roomBar.classList.toggle('live', connected);
+  callBtn.classList.toggle('live', inRoom);
+  callBtn.textContent = inRoom ? '🚪' : '🎙';
+  $('#orbMe').textContent = me?.toUpperCase() || '';
+  $('#orbPeer').textContent = peer?.toUpperCase() || '';
+  if(!inRoom) return;
+  if(connected){
+    const sec = Math.floor((Date.now() - roomStart) / 1000);
+    roomText.textContent = 'ふたりで通話中 ' + Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0');
+    roomSub.textContent = muted ? 'あなたのマイクはミュート中' : '声が届いています';
+  }else if(peerInRoom){
+    roomText.textContent = '相手が入りました';
+    roomSub.textContent = 'つないでいます…';
+  }else{
+    roomText.textContent = '通話の部屋で待っています';
+    roomSub.textContent = state === 'offline' ? '相手はまだログインしていません' : '相手が🎙を押すと、そのまま話せます';
+  }
 }
-async function mic(){
-  localStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
-  return localStream;
+async function enterRoom(){
+  if(!channel) return toast('接続設定が必要です');
+  try{
+    localStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
+  }catch{ return toast('マイクが使えませんでした'); }
+  inRoom = true; muted = false; muteBtn.classList.remove('muted'); muteBtn.textContent = '🎙 ミュート';
+  roomUI();
+  emit('call', {from:me, kind:'enter'});
+  clearInterval(retryTimer);
+  retryTimer = setInterval(() => { // 相手が後から開いても気づけるよう、待機中は合図を繰り返す
+    if(inRoom && !connected) emit('call', {from:me, kind:'enter'});
+  }, 4000);
+  if(peerInRoom) connect();
+}
+function leaveRoom(silent){
+  if(!inRoom) return;
+  if(!silent) emit('call', {from:me, kind:'leave'});
+  inRoom = false; connected = false;
+  clearInterval(retryTimer); clearInterval(clockTimer);
+  pc?.close(); pc = null;
+  localStream?.getTracks().forEach(t => t.stop()); localStream = null;
+  remoteAudio.srcObject = null;
+  roomUI();
 }
 function newPC(){
+  pc?.close();
   pc = new RTCPeerConnection(ICE);
   localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
   pc.ontrack = e => { remoteAudio.srcObject = e.streams[0]; remoteAudio.play().catch(()=>{}); };
   pc.onicecandidate = e => { if(e.candidate) emit('call', {from:me, kind:'ice', candidate:e.candidate.toJSON()}); };
   pc.onconnectionstatechange = () => {
-    if(!pc) return;
-    if(pc.connectionState === 'connected' && callState !== 'live'){
-      callState = 'live'; callStart = Date.now();
-      clearInterval(clockTimer);
-      clockTimer = setInterval(() => {
-        const sec = Math.floor((Date.now() - callStart) / 1000);
-        setCallUI('通話中 ' + Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0'));
-      }, 1000);
-      setCallUI('通話中 0:00');
+    if(!pc || !inRoom) return;
+    if(pc.connectionState === 'connected' && !connected){
+      connected = true; roomStart = Date.now();
+      clearInterval(clockTimer); clockTimer = setInterval(roomUI, 1000);
+      navigator.vibrate?.(60);
+      roomUI();
     }
-    if(['failed','disconnected','closed'].includes(pc.connectionState) && callState === 'live')
-      endCall('通話が切れました');
+    if(['failed','disconnected'].includes(pc.connectionState) && connected){
+      connected = false; clearInterval(clockTimer); roomUI();
+      if(peerInRoom) setTimeout(() => inRoom && peerInRoom && connect(), 1500); // 部屋にいる限りつなぎ直す
+    }
   };
   return pc;
 }
-function cleanupCall(){
-  clearTimeout(ringTimer); clearInterval(clockTimer);
-  pc?.close(); pc = null;
-  localStream?.getTracks().forEach(t => t.stop()); localStream = null;
-  remoteAudio.srcObject = null;
-  callState = 'idle'; setCallUI('');
-}
-function endCall(message){
-  if(callState !== 'idle') emit('call', {from:me, kind:'bye'});
-  cleanupCall();
-  if(message) toast(message);
-}
-async function startCall(){
-  if(!channel) return toast('接続設定が必要です');
-  if(state === 'offline') return toast('相手はログインしていません');
-  try{ await mic(); }catch{ return toast('マイクが使えませんでした'); }
-  callState = 'calling'; setCallUI('呼び出し中…');
+async function connect(){
+  if(!inRoom || !peerInRoom || connected) return;
   newPC();
-  const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  emit('call', {from:me, kind:'offer', sdp:pc.localDescription.toJSON()});
-  ringTimer = setTimeout(() => { if(callState === 'calling') endCall('応答がありませんでした'); }, 45000);
-}
-let pendingOffer = null;
-async function onCallSignal(p){
-  if(p.kind === 'offer'){
-    if(callState !== 'idle'){ emit('call', {from:me, kind:'busy'}); return; }
-    pendingOffer = p.sdp; callState = 'ringing';
-    setCallUI('📞 着信しています', true);
-    navigator.vibrate?.([300,200,300,200,300]);
-    ringTimer = setTimeout(() => { if(callState === 'ringing') endCall('着信に応答しませんでした'); }, 45000);
+  if(iAmCaller()){
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    emit('call', {from:me, kind:'offer', sdp:pc.localDescription.toJSON()});
   }
-  else if(p.kind === 'answer' && pc && callState === 'calling'){
-    clearTimeout(ringTimer);
+  roomUI();
+}
+async function onCallSignal(p){
+  if(p.kind === 'enter'){
+    const was = peerInRoom;
+    peerInRoom = true;
+    if(inRoom){ if(!was) navigator.vibrate?.([80,60,80]); connect(); roomUI(); }
+    else if(!was) toast('相手が通話の部屋で待っています 🎙');
+  }
+  else if(p.kind === 'leave'){
+    peerInRoom = false;
+    if(connected){ connected = false; clearInterval(clockTimer); pc?.close(); pc = null; remoteAudio.srcObject = null; toast('相手が部屋を出ました'); }
+    roomUI();
+  }
+  else if(p.kind === 'offer' && inRoom && !iAmCaller()){
+    if(!pc || pc.signalingState === 'closed') newPC();
     await pc.setRemoteDescription(p.sdp);
-    callState = 'connecting'; setCallUI('接続中…');
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    emit('call', {from:me, kind:'answer', sdp:pc.localDescription.toJSON()});
+  }
+  else if(p.kind === 'answer' && pc && iAmCaller()){
+    await pc.setRemoteDescription(p.sdp).catch(()=>{});
   }
   else if(p.kind === 'ice' && pc){
     try{ await pc.addIceCandidate(p.candidate); }catch{}
   }
-  else if(p.kind === 'busy'){ cleanupCall(); toast('相手は通話中です'); }
-  else if(p.kind === 'bye'){
-    const was = callState; cleanupCall();
-    if(was === 'ringing') toast('着信が切れました');
-    else if(was !== 'idle') toast('通話が終わりました');
-  }
 }
-answerBtn.onclick = async () => {
-  try{ await mic(); }catch{ return endCall('マイクが使えませんでした'); }
-  clearTimeout(ringTimer);
-  callState = 'connecting'; setCallUI('接続中…');
-  newPC();
-  await pc.setRemoteDescription(pendingOffer); pendingOffer = null;
-  const answer = await pc.createAnswer();
-  await pc.setLocalDescription(answer);
-  emit('call', {from:me, kind:'answer', sdp:pc.localDescription.toJSON()});
+callBtn.onclick = () => inRoom ? leaveRoom() : enterRoom();
+leaveBtn.onclick = () => leaveRoom();
+muteBtn.onclick = () => {
+  muted = !muted;
+  localStream?.getAudioTracks().forEach(t => t.enabled = !muted);
+  muteBtn.classList.toggle('muted', muted);
+  muteBtn.textContent = muted ? '🔇 ミュート中' : '🎙 ミュート';
+  roomUI();
 };
-hangBtn.onclick = () => endCall('');
-callBtn.onclick = () => callState === 'idle' ? startCall() : endCall('');
+addEventListener('pagehide', () => leaveRoom());
 
 /* ===== PWA ===== */
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
