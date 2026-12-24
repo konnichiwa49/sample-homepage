@@ -119,6 +119,7 @@ textarea:focus{border-color:var(--a)}
     <button data-cmd="theme"><b>🎨</b>背景</button>
     <button data-cmd="camera"><b>📷</b>カメラ</button>
     <button data-cmd="install"><b>📲</b>アプリ追加</button>
+    <button data-cmd="notify"><b>🔔</b>通知</button>
   </div>
   <button id="plus" aria-label="メニュー"><span>＋</span></button>
   <textarea id="text" rows="1" placeholder="メッセージ"></textarea>
@@ -667,6 +668,26 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent 
 commands.install = async () => {
   if(installEvent){ installEvent.prompt(); await installEvent.userChoice; installEvent = null; }
   else toast('ブラウザのメニューから「ホーム画面に追加」できます');
+};
+
+
+/* ===== プッシュ通知 ===== */
+const VAPID_PUBLIC = 'BGSQPAPbh7OzP2JWQ8EBNLeKOFVTb6Xmvs3nsfIScesrR7yV_4_VgeIIXBCxI4xAVUUR2Yw0_HCepjKd2RprsHc';
+commands.notify = async () => {
+  if(!('serviceWorker' in navigator) || !('PushManager' in window))
+    return toast('このブラウザは通知に対応していません（iPhoneはホーム画面に追加してから）');
+  if(!db) return toast('先に合言葉で入ってください');
+  const perm = await Notification.requestPermission();
+  if(perm !== 'granted') return toast('通知が許可されませんでした');
+  try{
+    const reg = await navigator.serviceWorker.ready;
+    const key = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:key});
+    const json = sub.toJSON();
+    const {error} = await db.from('push_subs').upsert({room, sender:me, endpoint:json.endpoint, sub:json});
+    if(error) throw error;
+    toast('通知をONにしました');
+  }catch{ toast('通知の設定に失敗しました'); }
 };
 
 /* ===== 相手の状態を表す液体オーブ ===== */
