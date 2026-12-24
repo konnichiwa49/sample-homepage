@@ -96,6 +96,13 @@ textarea:focus{border-color:var(--a)}
 #callBtn{flex-shrink:0;width:48px;height:48px;padding:0;font-size:21px;margin-left:auto}
 #callBtn.live{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
 #roomBar{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));translate:-50% -16px;z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;background:#1c1f36e8;border:1px solid var(--line);border-radius:30px;padding:16px 22px 14px;box-shadow:0 18px 44px #000a,0 0 34px -8px var(--a);backdrop-filter:blur(20px) saturate(1.4);opacity:0;scale:.9;transition:opacity .3s var(--ease),scale .45s var(--spring),translate .45s var(--spring);white-space:nowrap}
+#roomBar.mini{flex-direction:row;gap:8px;padding:6px 6px 6px 14px;border-radius:99px}
+#roomBar.mini .orbs,#roomBar.mini small{display:none}
+#roomBar.mini b{font-size:12.5px}
+#roomBar.mini .btns{margin:0}
+#roomBar.mini .btns button{padding:6px 12px;font-size:12px}
+body.incall header{border-color:var(--c);box-shadow:0 0 24px -6px var(--c)}
+body.incall header small::before{background:var(--c);box-shadow:0 0 10px var(--c);animation:blink 1.6s ease-in-out infinite}
 #roomBar.show{opacity:1;scale:1;translate:-50% 0}
 #roomBar .orbs{display:flex;align-items:center;gap:14px}
 #roomBar .orb2{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;color:#fff;transition:.5s}
@@ -268,6 +275,7 @@ async function syncStatus(){
   showStatus(); leak();
 }
 function showStatus(){
+  if(connected) return; // 通話中はヘッダーに通話時間を表示
   document.body.classList.remove('viewing','online','offline');
   document.body.classList.add(state);
   const m = Math.floor((Date.now() - lastSeen) / 60000);
@@ -635,21 +643,27 @@ function roomUI(){
   roomBar.hidden = !inRoom;
   requestAnimationFrame(() => roomBar.classList.toggle('show', inRoom));
   roomBar.classList.toggle('live', connected);
+  roomBar.classList.toggle('mini', connected); // 通話中は小さなピルに畳む
+  document.body.classList.toggle('incall', connected);
   callBtn.classList.toggle('live', inRoom);
   callBtn.textContent = inRoom ? '🚪' : '🎙';
   $('#orbMe').textContent = me?.toUpperCase() || '';
   $('#orbPeer').textContent = peer?.toUpperCase() || '';
-  if(!inRoom) return;
   if(connected){
     const sec = Math.floor((Date.now() - roomStart) / 1000);
-    roomText.textContent = 'ふたりで通話中 ' + Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0');
-    roomSub.textContent = muted ? 'あなたのマイクはミュート中' : '声が届いています';
-  }else if(peerInRoom){
-    roomText.textContent = '相手が入りました';
-    roomSub.textContent = 'つないでいます…';
+    const t = Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0');
+    roomText.textContent = '🎙 ' + t + (muted ? ' 🔇' : '');
+    $('#status').textContent = 'ふたりで通話中 ' + t + (muted ? '（ミュート中）' : '');
   }else{
-    roomText.textContent = '通話の部屋で待っています';
-    roomSub.textContent = state === 'offline' ? '相手はまだログインしていません' : '相手が🎙を押すと、そのまま話せます';
+    showStatus();
+    if(!inRoom) return;
+    if(peerInRoom){
+      roomText.textContent = '相手が入りました';
+      roomSub.textContent = 'つないでいます…';
+    }else{
+      roomText.textContent = '通話の部屋で待っています';
+      roomSub.textContent = state === 'offline' ? '相手はまだログインしていません' : '相手が🎙を押すと、そのまま話せます';
+    }
   }
 }
 async function enterRoom(){
