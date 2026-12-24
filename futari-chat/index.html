@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#0d0f22">
 <meta name="robots" content="noindex">
 <title>ふたりのチャット</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ふたり">
 <style>
 :root{--bg:#0d0f22;--a:#7c6cff;--b:#e06bd0;--c:#38bdf8;--glass:rgba(255,255,255,.08);--line:rgba(255,255,255,.13);--ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1)}
 [data-theme="1"]{--bg:#051a18;--a:#0ea47a;--b:#2fb4dc;--c:#a3e635}
@@ -55,7 +62,7 @@ textarea:focus{border-color:var(--a)}
 #plus canvas{position:absolute;inset:0;margin:auto;width:40px!important;height:40px!important}
 #plus.three span{display:none}
 #send{background:linear-gradient(135deg,var(--a),var(--b))}
-#sheet{position:absolute;left:0;bottom:calc(100% + 8px);width:216px;aspect-ratio:1;display:grid;grid-template:1fr 1fr/1fr 1fr;gap:8px;padding:8px;background:#1c1f36f5;border:1px solid var(--line);border-radius:28px;box-shadow:0 14px 36px #0008;transform-origin:22px calc(100% + 30px);opacity:0;scale:.2;visibility:hidden;transition:opacity .2s,scale .35s var(--spring),visibility .35s}
+#sheet{position:absolute;left:0;bottom:calc(100% + 8px);width:216px;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:96px;gap:8px;padding:8px;background:#1c1f36f5;border:1px solid var(--line);border-radius:28px;box-shadow:0 14px 36px #0008;transform-origin:22px calc(100% + 30px);opacity:0;scale:.2;visibility:hidden;transition:opacity .2s,scale .35s var(--spring),visibility .35s}
 #sheet.open{opacity:1;scale:1;visibility:visible}
 #sheet button{border-radius:22px;padding:0;font-size:12px}
 #sheet b{display:block;font-size:28px}
@@ -86,6 +93,13 @@ textarea:focus{border-color:var(--a)}
 @keyframes drift{to{transform:translate(8%,-6%) rotate(24deg)}}
 @keyframes blink{50%{opacity:.15}}
 @keyframes shake{25%{translate:-5px 0}75%{translate:5px 0}}
+#callBtn{flex-shrink:0;width:48px;height:48px;padding:0;font-size:21px;margin-left:auto}
+#callBtn.live{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
+#callBar{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));translate:-50%;z-index:6;display:flex;gap:10px;align-items:center;background:#23263ff2;border:1px solid var(--line);border-radius:99px;padding:8px 8px 8px 18px;box-shadow:0 14px 36px #0008;white-space:nowrap}
+#callBar b{font-size:14px}
+#callBar button{padding:8px 16px}
+#answerBtn{background:linear-gradient(135deg,#10b981,#38bdf8)}
+#hangBtn{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
 @media(prefers-reduced-motion:reduce){*,body::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -93,7 +107,10 @@ textarea:focus{border-color:var(--a)}
 <header>
   <canvas id="orb" width="168" height="168"></canvas>
   <div id="peer"><b>相手</b><small id="status">接続中</small></div>
+  <button id="callBtn" aria-label="音声通話">📞</button>
 </header>
+<div id="callBar" hidden><b id="callText"></b><button id="answerBtn" hidden>応答</button><button id="hangBtn">切る</button></div>
+<audio id="remoteAudio" autoplay></audio>
 <main id="list"><div class="row" id="typing" hidden><div class="bubble"></div><div class="meta">👁</div></div></main>
 <footer>
   <div id="sheet">
@@ -101,6 +118,7 @@ textarea:focus{border-color:var(--a)}
     <button data-cmd="file"><b>📎</b>ファイル</button>
     <button data-cmd="theme"><b>🎨</b>背景</button>
     <button data-cmd="camera"><b>📷</b>カメラ</button>
+    <button data-cmd="install"><b>📲</b>アプリ追加</button>
   </div>
   <button id="plus" aria-label="メニュー"><span>＋</span></button>
   <textarea id="text" rows="1" placeholder="メッセージ"></textarea>
@@ -150,6 +168,7 @@ async function start(){
   on('read', p => p.ids.forEach(markRead));
   on('delete', p => remove(p.id));
   on('buzz', p => p.from === peer && !document.hidden && buzz());
+  on('call', p => p.from === peer && onCallSignal(p));
   channel.on('presence', {event:'sync'}, syncStatus);
   channel.on('presence', {event:'join'}, p => { if(p.key === peer && text.value) sendTyping(); });
   channel.subscribe(status => {
@@ -541,6 +560,114 @@ text.onkeydown = e => {
 };
 $('#file').onchange = e => { sendFile(e.target.files[0]); e.target.value = ''; };
 addEventListener('paste', e => [...e.clipboardData.files].forEach(sendFile));
+
+
+/* ===== 音声通話（WebRTC、合図はSupabase経由） ===== */
+const callBtn = $('#callBtn'), callBar = $('#callBar'), callText = $('#callText'),
+      answerBtn = $('#answerBtn'), hangBtn = $('#hangBtn'), remoteAudio = $('#remoteAudio');
+let pc = null, localStream = null, callState = 'idle', ringTimer = 0, callStart = 0, clockTimer = 0;
+const ICE = {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+
+function setCallUI(text, answering = false){
+  callBar.hidden = !text;
+  callText.textContent = text || '';
+  answerBtn.hidden = !answering;
+  callBtn.classList.toggle('live', !!text);
+  callBtn.textContent = text ? '📵' : '📞';
+}
+async function mic(){
+  localStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
+  return localStream;
+}
+function newPC(){
+  pc = new RTCPeerConnection(ICE);
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  pc.ontrack = e => { remoteAudio.srcObject = e.streams[0]; remoteAudio.play().catch(()=>{}); };
+  pc.onicecandidate = e => { if(e.candidate) emit('call', {from:me, kind:'ice', candidate:e.candidate.toJSON()}); };
+  pc.onconnectionstatechange = () => {
+    if(!pc) return;
+    if(pc.connectionState === 'connected' && callState !== 'live'){
+      callState = 'live'; callStart = Date.now();
+      clearInterval(clockTimer);
+      clockTimer = setInterval(() => {
+        const sec = Math.floor((Date.now() - callStart) / 1000);
+        setCallUI('通話中 ' + Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0'));
+      }, 1000);
+      setCallUI('通話中 0:00');
+    }
+    if(['failed','disconnected','closed'].includes(pc.connectionState) && callState === 'live')
+      endCall('通話が切れました');
+  };
+  return pc;
+}
+function cleanupCall(){
+  clearTimeout(ringTimer); clearInterval(clockTimer);
+  pc?.close(); pc = null;
+  localStream?.getTracks().forEach(t => t.stop()); localStream = null;
+  remoteAudio.srcObject = null;
+  callState = 'idle'; setCallUI('');
+}
+function endCall(message){
+  if(callState !== 'idle') emit('call', {from:me, kind:'bye'});
+  cleanupCall();
+  if(message) toast(message);
+}
+async function startCall(){
+  if(!channel) return toast('接続設定が必要です');
+  if(state === 'offline') return toast('相手はログインしていません');
+  try{ await mic(); }catch{ return toast('マイクが使えませんでした'); }
+  callState = 'calling'; setCallUI('呼び出し中…');
+  newPC();
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  emit('call', {from:me, kind:'offer', sdp:pc.localDescription.toJSON()});
+  ringTimer = setTimeout(() => { if(callState === 'calling') endCall('応答がありませんでした'); }, 45000);
+}
+let pendingOffer = null;
+async function onCallSignal(p){
+  if(p.kind === 'offer'){
+    if(callState !== 'idle'){ emit('call', {from:me, kind:'busy'}); return; }
+    pendingOffer = p.sdp; callState = 'ringing';
+    setCallUI('📞 着信しています', true);
+    navigator.vibrate?.([300,200,300,200,300]);
+    ringTimer = setTimeout(() => { if(callState === 'ringing') endCall('着信に応答しませんでした'); }, 45000);
+  }
+  else if(p.kind === 'answer' && pc && callState === 'calling'){
+    clearTimeout(ringTimer);
+    await pc.setRemoteDescription(p.sdp);
+    callState = 'connecting'; setCallUI('接続中…');
+  }
+  else if(p.kind === 'ice' && pc){
+    try{ await pc.addIceCandidate(p.candidate); }catch{}
+  }
+  else if(p.kind === 'busy'){ cleanupCall(); toast('相手は通話中です'); }
+  else if(p.kind === 'bye'){
+    const was = callState; cleanupCall();
+    if(was === 'ringing') toast('着信が切れました');
+    else if(was !== 'idle') toast('通話が終わりました');
+  }
+}
+answerBtn.onclick = async () => {
+  try{ await mic(); }catch{ return endCall('マイクが使えませんでした'); }
+  clearTimeout(ringTimer);
+  callState = 'connecting'; setCallUI('接続中…');
+  newPC();
+  await pc.setRemoteDescription(pendingOffer); pendingOffer = null;
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  emit('call', {from:me, kind:'answer', sdp:pc.localDescription.toJSON()});
+};
+hangBtn.onclick = () => endCall('');
+callBtn.onclick = () => callState === 'idle' ? startCall() : endCall('');
+
+/* ===== PWA ===== */
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+let installEvent = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
+commands.install = async () => {
+  if(installEvent){ installEvent.prompt(); await installEvent.userChoice; installEvent = null; }
+  else toast('ブラウザのメニューから「ホーム画面に追加」できます');
+};
 
 /* ===== 相手の状態を表す液体オーブ ===== */
 function orb(){
