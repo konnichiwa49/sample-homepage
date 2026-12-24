@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0d0f22">
+<meta name="robots" content="noindex">
+<title>ふたりのチャット</title>
+<style>
+:root{--bg:#0d0f22;--a:#7c6cff;--b:#e06bd0;--c:#38bdf8;--glass:rgba(255,255,255,.08);--line:rgba(255,255,255,.13);--ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+[data-theme="1"]{--bg:#051a18;--a:#0ea47a;--b:#2fb4dc;--c:#a3e635}
+[data-theme="2"]{--bg:#1d0d16;--a:#f4577a;--b:#ff9d57;--c:#c084fc}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{font:15px/1.6 system-ui,sans-serif;color:#fff;background:var(--bg);height:100dvh;display:flex;flex-direction:column;overflow:hidden;isolation:isolate}
+body::before{content:"";position:fixed;inset:-30%;z-index:-1;background:radial-gradient(circle at 25% 25%,var(--a),transparent 32%),radial-gradient(circle at 75% 45%,var(--c),transparent 26%),radial-gradient(circle at 40% 78%,var(--b),transparent 30%);opacity:.34;animation:drift 14s ease-in-out infinite alternate}
+button,input{font:inherit;color:inherit;background:var(--glass);border:1px solid var(--line);border-radius:99px;padding:9px 15px;outline:0}
+button{transition:transform .2s var(--ease)}
+button:active{transform:scale(.93)}
+header,footer{display:flex;gap:10px;margin:0 10px;padding:8px;background:var(--glass);border:1px solid var(--line);border-radius:28px;backdrop-filter:blur(22px) saturate(1.5)}
+header{align-items:center;margin-top:calc(8px + env(safe-area-inset-top))}
+footer{position:relative;z-index:2;align-items:flex-end;margin-bottom:calc(8px + env(safe-area-inset-bottom))}
+#orb{width:56px;height:56px;border-radius:50%;flex-shrink:0;transition:.6s}
+#orb.flat{background:linear-gradient(135deg,var(--a),var(--b))}
+.offline #orb{filter:grayscale(1);opacity:.5}
+.online #orb{filter:saturate(.7);scale:.88}
+header small{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.8}
+header small::before{content:"";width:7px;height:7px;border-radius:50%;background:#777}
+.online header small::before{background:#fbbf24}
+.viewing header small::before{background:#34d399;box-shadow:0 0 10px #34d399;animation:blink 2s ease-in-out infinite}
+main{flex:1;overflow:hidden auto;padding:14px 12px;display:flex;flex-direction:column;gap:12px}
+main>:first-child{margin-top:auto}
+.row{display:flex;align-items:flex-end;gap:7px;max-width:84%;flex-shrink:0;align-self:flex-start;transform-origin:left bottom;animation:jelly .7s var(--ease);translate:0 var(--lag,0);transition:translate .35s var(--spring),opacity .25s,scale .25s,filter .25s}
+.row.me{align-self:flex-end;flex-direction:row-reverse;transform-origin:right bottom}
+.row.sending{opacity:.55}
+.row.gone{opacity:0;scale:.5;filter:blur(8px)}
+.bubble{position:relative;min-width:0;padding:10px 15px;border-radius:22px 22px 22px 7px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);white-space:pre-wrap;overflow-wrap:anywhere;user-select:none;-webkit-touch-callout:none;animation:float 5s ease-in-out infinite,morph 7s ease-in-out infinite;transition:scale .3s var(--spring)}
+.me .bubble{background:linear-gradient(120deg,var(--a),var(--b),var(--c),var(--a));background-size:300% 100%;border-color:#fff3;border-radius:22px 22px 7px 22px;box-shadow:0 10px 26px -12px var(--a);animation:float 5s ease-in-out infinite,morph-me 7s ease-in-out infinite,flow 9s linear infinite}
+.bubble:active{scale:.93}
+.bubble:has(button,video,audio){animation:none}
+.bubble img,.bubble video,.bubble audio{display:block;max-width:100%;max-height:260px;border-radius:14px}
+.bubble img{min-width:80px;min-height:80px}
+.meta{font-size:10.5px;opacity:.65;text-align:right;white-space:pre;line-height:1.35}
+.ch{display:inline-block;white-space:pre;animation:letter .5s var(--spring) backwards}
+#typing .bubble{min-height:44px;border:1px solid var(--c);background:#38bdf81a;animation:aura 1.4s ease-in-out infinite,morph 2.2s ease-in-out infinite}
+#typing .bubble::after{content:"";display:inline-block;width:2px;height:1.1em;margin-left:2px;vertical-align:-.2em;background:var(--c);animation:blink 1s steps(2) infinite}
+#typing .meta{font-size:16px;animation:blink 2.4s ease-in-out infinite}
+.ghost{position:fixed;pointer-events:none;white-space:pre;color:var(--c);animation:fly .7s ease-out forwards}
+textarea{flex:1;min-width:0;resize:none;max-height:120px;font:inherit;color:#fff;background:#0003;border:1px solid var(--line);border-radius:22px;padding:9px 14px;outline:0}
+textarea:focus{border-color:var(--a)}
+.leak textarea{border-color:var(--c);animation:aura 1.4s ease-in-out infinite}
+#plus{position:relative;flex-shrink:0;width:44px;height:44px;padding:0;font-size:26px;line-height:1}
+#plus span{display:block;transition:transform .45s var(--ease)}
+#plus.open span{transform:rotate(135deg)}
+#plus canvas{position:absolute;inset:0;margin:auto;width:40px!important;height:40px!important}
+#plus.three span{display:none}
+#send{background:linear-gradient(135deg,var(--a),var(--b))}
+#sheet{position:absolute;left:0;bottom:calc(100% + 8px);width:216px;aspect-ratio:1;display:grid;grid-template:1fr 1fr/1fr 1fr;gap:8px;padding:8px;background:#1c1f36f5;border:1px solid var(--line);border-radius:28px;box-shadow:0 14px 36px #0008;transform-origin:22px calc(100% + 30px);opacity:0;scale:.2;visibility:hidden;transition:opacity .2s,scale .35s var(--spring),visibility .35s}
+#sheet.open{opacity:1;scale:1;visibility:visible}
+#sheet button{border-radius:22px;padding:0;font-size:12px}
+#sheet b{display:block;font-size:28px}
+#count{font-style:normal;margin-left:3px;color:var(--c)}
+#menu{position:fixed;inset:auto;margin:0;padding:4px;color:#fff;background:#23263ff2;border:1px solid var(--line);border-radius:99px;box-shadow:0 10px 30px #0008;opacity:0;scale:.3;transition:opacity .18s,scale .3s var(--spring),display .2s allow-discrete,overlay .2s allow-discrete}
+#menu:popover-open{display:flex;opacity:1;scale:1}
+@starting-style{#menu:popover-open{opacity:0;scale:.3}}
+#menu button{background:none;border:0;padding:7px 12px;font-size:13px;white-space:nowrap}
+#del{color:#ff7b80}
+#toast{position:fixed;top:90px;left:50%;translate:-50%;z-index:5;background:#23263ff2;border:1px solid var(--line);border-radius:99px;padding:6px 16px;font-size:13px;white-space:nowrap;animation:jelly .5s var(--ease)}
+#setup{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column;justify-content:center;gap:12px;padding:32px}
+#setup div{display:flex;gap:12px}#setup div button{flex:1}
+#viewer{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;padding:12px;color:#fff;border:0;background:#000f}
+#viewer[open]{display:flex;flex-direction:column;gap:10px}
+#viewer div{flex:1;min-height:0;display:grid;place-items:center}
+#viewer img{max-width:100%;max-height:100%}
+#viewer iframe{width:100%;height:100%;border:0;background:#fff}
+#viewer pre{width:100%;height:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.buzz{animation:shake .12s linear infinite}
+@keyframes jelly{0%{opacity:0;transform:translateY(30px) scale(.3)}35%{opacity:1;transform:translateY(-6px) scale(1.08,.92)}55%{transform:scale(.95,1.06)}75%{transform:scale(1.02,.98)}}
+@keyframes float{50%{transform:translateY(-3px) rotate(.35deg)}}
+@keyframes morph{50%{border-radius:28px 17px 26px 10px}}
+@keyframes morph-me{50%{border-radius:17px 28px 10px 26px}}
+@keyframes flow{to{background-position:300% 0}}
+@keyframes letter{from{opacity:0;transform:translateY(10px) scale(.3)}}
+@keyframes aura{0%,100%{box-shadow:0 0 8px -4px var(--c)}50%{box-shadow:0 0 22px -3px var(--c)}}
+@keyframes fly{to{opacity:0;transform:translate(8px,-34px) rotate(25deg) scale(.6);filter:blur(3px)}}
+@keyframes drift{to{transform:translate(8%,-6%) rotate(24deg)}}
+@keyframes blink{50%{opacity:.15}}
+@keyframes shake{25%{translate:-5px 0}75%{translate:5px 0}}
+@media(prefers-reduced-motion:reduce){*,body::before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="offline">
+<header>
+  <canvas id="orb" width="168" height="168"></canvas>
+  <div id="peer"><b>相手</b><small id="status">接続中</small></div>
+</header>
+<main id="list"><div class="row" id="typing" hidden><div class="bubble"></div><div class="meta">👁</div></div></main>
+<footer>
+  <div id="sheet">
+    <button data-cmd="buzz"><b>📳</b>バイブ<i id="count"></i></button>
+    <button data-cmd="file"><b>📎</b>ファイル</button>
+    <button data-cmd="theme"><b>🎨</b>背景</button>
+    <button data-cmd="camera"><b>📷</b>カメラ</button>
+  </div>
+  <button id="plus" aria-label="メニュー"><span>＋</span></button>
+  <textarea id="text" rows="1" placeholder="メッセージ"></textarea>
+  <button id="send">送信</button>
+</footer>
+<input type="file" id="file" hidden>
+<div id="menu" popover="manual"><button id="copy">コピー</button><button id="del">削除</button></div>
+<dialog id="viewer"><button id="close">閉じる</button><div></div></dialog>
+<div id="toast" hidden></div>
+<form id="setup" hidden>
+  <input id="pass" type="password" placeholder="ふたりの合言葉（12文字以上）" minlength="12" required autocomplete="off">
+  <div><button value="a">Aで始める</button><button value="b">Bで始める</button></div>
+</form>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/dist/umd/supabase.js"></script>
+<script>
+/* ===== 設定（ここだけ書き換える） ===== */
+const SUPABASE_URL = 'https://phzqatgfcepoizsdhhxw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_j70WZitK_u1wr2ZkuGLG-A_EJ9xNZUI'; // Publishable key（Secret keyは絶対に入れない）
+
+/* ===== 共通 ===== */
+const $ = s => document.querySelector(s);
+const save = (k,v) => { try{localStorage.setItem(k,v)}catch{} };
+const load = k => { try{return localStorage.getItem(k)}catch{return null} };
+const list = $('#list'), text = $('#text'), typing = $('#typing'), sheet = $('#sheet'), menu = $('#menu'), viewer = $('#viewer'), plus = $('#plus');
+const rows = new Map(), MAX = 20 * 1024 * 1024, PAGE = 100;
+let db, channel, room, me, peer, state = 'offline', lastSeen = 0, target;
+
+let toastTimer;
+function toast(message){
+  const t = $('#toast');
+  t.textContent = message; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2500);
+}
+
+/* ===== 接続 ===== */
+async function start(){
+  room = load('room'); me = load('me');
+  if(!SUPABASE_URL || !SUPABASE_KEY) return $('#status').textContent = '接続設定が未入力です';
+  if(!room || !me) return $('#setup').hidden = false;
+  peer = me === 'a' ? 'b' : 'a';
+  db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {global:{headers:{'x-room':room}}});
+  channel = db.channel('chat:' + room, {config:{presence:{key:me}}});
+  const on = (event, fn) => channel.on('broadcast', {event}, ({payload}) => fn(payload));
+  on('msg', m => { if(m.sender === peer) showDraft(''); add(m); });
+  on('typing', p => p.from === peer && showDraft(p.value));
+  on('read', p => p.ids.forEach(markRead));
+  on('delete', p => remove(p.id));
+  on('buzz', p => p.from === peer && !document.hidden && buzz());
+  channel.on('presence', {event:'sync'}, syncStatus);
+  channel.on('presence', {event:'join'}, p => { if(p.key === peer && text.value) sendTyping(); });
+  channel.subscribe(status => {
+    if(status !== 'SUBSCRIBED') return $('#status').textContent = '再接続中';
+    track(); sync(); syncStatus();
+  });
+}
+const emit = (event, payload) => channel?.send({type:'broadcast', event, payload});
+$('#setup').onsubmit = async e => {
+  e.preventDefault();
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('#pass').value.trim()));
+  save('room', [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2,'0')).join(''));
+  save('me', e.submitter.value);
+  $('#setup').hidden = true;
+  start();
+};
+$('#peer').onclick = () => {
+  if(!confirm('合言葉とA・Bを設定し直しますか？')) return;
+  save('room',''); save('me',''); location.reload();
+};
+
+/* ===== 状態 ===== */
+function track(){
+  channel?.track({viewing:!document.hidden});
+  if(!document.hidden && db) db.from('seen').upsert({room, sender:me, at:new Date().toISOString()}).then(() => {});
+}
+async function syncStatus(){
+  const here = channel.presenceState()[peer];
+  if(here) state = here.some(x => x.viewing) ? 'viewing' : 'online';
+  else{
+    if(state !== 'offline') lastSeen = Date.now();
+    state = 'offline'; showDraft('');
+    const {data} = await db.from('seen').select('at').eq('sender', peer).maybeSingle();
+    if(data) lastSeen = Date.parse(data.at);
+    if(channel.presenceState()[peer]) return;
+  }
+  showStatus(); leak();
+}
+function showStatus(){
+  document.body.classList.remove('viewing','online','offline');
+  document.body.classList.add(state);
+  const m = Math.floor((Date.now() - lastSeen) / 60000);
+  $('#status').textContent =
+    state === 'viewing' ? 'ログイン中・画面を見ています' : state === 'online' ? 'ログイン中' :
+    !lastSeen ? 'まだログインしていません' : m < 1 ? 'たった今ログイン' : m < 60 ? m + '分前にログイン' :
+    m < 1440 ? Math.floor(m/60) + '時間前にログイン' : Math.floor(m/1440) + '日前にログイン';
+}
+setInterval(() => { if(!channel) return; showStatus(); if(!document.hidden) track(); }, 30000);
+document.addEventListener('visibilitychange', () => {
+  if(!channel) return;
+  track();
+  emit('typing', {from:me, value:document.hidden ? '' : text.value});
+  if(!document.hidden){ sync(); flushRead(); }
+});
+
+/* ===== 読み込み ===== */
+let oldest = null, more = false, loading = false;
+async function fetchPage(before){
+  let q = db.from('messages').select('*').order('created_at', {ascending:false}).limit(PAGE);
+  if(before) q = q.lt('created_at', before);
+  const {data, error} = await q;
+  if(error){ toast('読み込めませんでした'); return null; }
+  return data.reverse();
+}
+async function sync(){
+  const data = await fetchPage();
+  if(!data) return;
+  const ids = new Set(data.map(m => m.id)), full = data.length === PAGE;
+  rows.forEach(({msg}, id) => { // 切断中に消された分を反映
+    if(!ids.has(id) && !msg.pending && (!full || msg.created_at >= data[0].created_at)) remove(id);
+  });
+  data.forEach(m => add(m, true));
+  if(oldest === null){ oldest = data[0]?.created_at || ''; more = full; bottom(); }
+}
+list.addEventListener('scroll', async () => {
+  if(list.scrollTop > 60 || !more || loading) return;
+  loading = true;
+  const data = await fetchPage(oldest);
+  if(data){
+    const height = list.scrollHeight;
+    data.forEach(m => add(m, true));
+    list.scrollTop += list.scrollHeight - height;
+    more = data.length === PAGE; oldest = data[0]?.created_at || oldest;
+  }
+  loading = false;
+});
+
+/* ===== 吹き出し ===== */
+const bottom = () => list.scrollTop = list.scrollHeight;
+const nearBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+const segmenter = new Intl.Segmenter('ja');
+const split = v => Array.from(segmenter.segment(v), x => x.segment);
+function letter(c, delay){
+  if(c === '\n') return document.createElement('br');
+  const el = document.createElement('span');
+  el.className = 'ch'; el.textContent = c; el.style.animationDelay = delay + 'ms';
+  return el;
+}
+const fileURL = m => m.url || db.storage.from('chat').getPublicUrl(m.body).data.publicUrl;
+const meta = m => (m.sender === me && m.read_at ? '既読\n' : '') +
+  new Date(m.created_at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+
+function content(msg, quiet){
+  if(msg.type === 'image'){
+    const img = new Image();
+    img.src = fileURL(msg); img.onload = () => nearBottom() && bottom();
+    img.onclick = () => view(Object.assign(new Image(), {src:img.src}));
+    return [img];
+  }
+  if(msg.type === 'video' || msg.type === 'audio'){
+    const el = document.createElement(msg.type);
+    el.src = fileURL(msg); el.controls = true; el.preload = 'metadata';
+    return [el];
+  }
+  if(msg.type === 'file'){
+    const b = document.createElement('button');
+    b.textContent = '📄 ' + msg.name; b.onclick = () => openFile(msg);
+    return [b];
+  }
+  const chars = split(msg.body);
+  return quiet || chars.length > 120 ? [msg.body] : chars.map((c, i) => letter(c, 120 + i * 30));
+}
+
+function add(msg, quiet = false){
+  const old = rows.get(msg.id);
+  if(old){ old.msg = msg; old.info.textContent = meta(msg); old.row.classList.toggle('sending', !!msg.pending); return; }
+  const mine = msg.sender === me, stick = mine || nearBottom();
+  const row = document.createElement('div'), bubble = document.createElement('div'), info = document.createElement('div');
+  row.className = 'row' + (mine ? ' me' : '') + (msg.pending ? ' sending' : '');
+  bubble.className = 'bubble'; info.className = 'meta';
+  bubble.append(...content(msg, quiet));
+  bubble.style.animationDelay = -Math.random() * 5 + 's';
+  info.textContent = meta(msg);
+  row.append(bubble, info);
+  row.dataset.id = msg.id;
+  const next = [...list.querySelectorAll('.row[data-id]')].find(el => rows.get(el.dataset.id)?.msg.created_at > msg.created_at);
+  list.insertBefore(row, next || typing);
+  const item = {msg, row, bubble, info};
+  rows.set(msg.id, item);
+  longPress(item);
+  if(!mine && !msg.read_at) seer.observe(row);
+  if(!quiet) wave(row);
+  if(stick) bottom();
+}
+
+/* 新着で会話全体が波打つ */
+function wave(from){
+  let el = from.previousElementSibling;
+  for(let i = 1; el && i < 9; i++, el = el.previousElementSibling)
+    el.firstElementChild?.animate([{scale:1},{scale:1 + .09 / Math.sqrt(i), translate:`0 ${-9 / Math.sqrt(i)}px`},{scale:1}],
+      {duration:450, delay:i * 55, easing:'ease-out'});
+}
+/* スクロールに合わせて吹き出しがしなる */
+let lastTop = 0, settle;
+list.addEventListener('scroll', () => {
+  const speed = Math.max(-14, Math.min(14, (list.scrollTop - lastTop) * .5));
+  lastTop = list.scrollTop;
+  list.style.setProperty('--lag', speed + 'px');
+  clearTimeout(settle); settle = setTimeout(() => list.style.setProperty('--lag', '0px'), 80);
+}, {passive:true});
+
+function remove(id){
+  const r = rows.get(id);
+  if(!r) return;
+  rows.delete(id);
+  if(target?.id === id) closeMenu();
+  r.row.classList.add('gone');
+  setTimeout(() => r.row.remove(), 250);
+}
+
+/* ===== 既読 ===== */
+const unread = new Set();
+const seer = new IntersectionObserver(entries => {
+  entries.forEach(e => e.isIntersecting ? unread.add(e.target.dataset.id) : unread.delete(e.target.dataset.id));
+  flushRead();
+}, {threshold:.5});
+function markRead(id){
+  const r = rows.get(id);
+  if(r && !r.msg.read_at){ r.msg.read_at = new Date().toISOString(); r.info.textContent = meta(r.msg); }
+}
+async function flushRead(){
+  if(document.hidden || viewer.open || !unread.size) return;
+  const ids = [...unread]; unread.clear();
+  const {error} = await db.from('messages').update({read_at:new Date().toISOString()}).in('id', ids);
+  if(error) return ids.forEach(id => unread.add(id));
+  ids.forEach(id => { markRead(id); const r = rows.get(id); if(r) seer.unobserve(r.row); });
+  emit('read', {ids});
+}
+
+/* ===== 入力中（相手の下書きだけを表示） ===== */
+let typed = [], hideTimer, typingTimer;
+function flyAway(el){
+  const r = el.getBoundingClientRect();
+  if(el.textContent && r.width){
+    const ghost = document.createElement('span');
+    ghost.className = 'ghost'; ghost.textContent = el.textContent;
+    Object.assign(ghost.style, {left:r.left+'px', top:r.top+'px'});
+    ghost.onanimationend = () => ghost.remove();
+    document.body.append(ghost);
+  }
+  el.remove();
+}
+function showDraft(value){
+  const stick = nearBottom(), box = typing.firstElementChild, next = split(value);
+  let same = 0;
+  while(same < typed.length && typed[same] === next[same]) same++;
+  [...box.childNodes].slice(same).forEach(flyAway);
+  box.append(...next.slice(same).map((c, i) => letter(c, i * 20)));
+  typed = next;
+  clearTimeout(hideTimer);
+  if(value) typing.hidden = false;
+  else hideTimer = setTimeout(() => typing.hidden = true, 500);
+  if(stick) bottom();
+}
+function sendTyping(){
+  typingTimer ||= setTimeout(() => { typingTimer = 0; emit('typing', {from:me, value:text.value}); }, 100);
+}
+const leak = () => $('footer').classList.toggle('leak', !!text.value && state === 'viewing');
+const grow = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 2 + 'px'; };
+
+/* ===== 送信・削除 ===== */
+const draft = (type, body, extra) => ({id:crypto.randomUUID(), room, sender:me, type, body, name:null,
+  created_at:new Date().toISOString(), ...extra});
+
+async function post(msg){
+  const {url, pending, ...record} = msg;
+  delete record.created_at; // 時刻はサーバー側で付ける
+  const {data, error} = await db.from('messages').insert(record).select().single();
+  if(error) throw error;
+  add({...data, url});
+  emit('msg', data);
+}
+async function sendText(){
+  const body = text.value.trim();
+  if(!body) return;
+  if(!channel) return toast('接続設定が必要です');
+  const msg = draft('text', body, {pending:true});
+  text.value = ''; grow(); leak(); add(msg); sendTyping();
+  try{ await post(msg); }
+  catch{
+    remove(msg.id);
+    text.value = body + (text.value ? '\n' + text.value : ''); grow(); leak(); sendTyping();
+    toast('送信できませんでした');
+  }
+}
+async function shrink(file){
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try{
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    if(k === 1 && file.size < 1e6) return file;
+    const c = new OffscreenCanvas(bmp.width * k, bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await c.convertToBlob({type:'image/webp', quality:.85});
+    return new File([blob], file.name.replace(/\.\w+$/, '') + '.webp', {type:blob.type});
+  }catch{ return file; }
+}
+async function sendFile(original){
+  if(!original) return;
+  if(!channel) return toast('接続設定が必要です');
+  toast('送信中');
+  const file = await shrink(original);
+  if(file.size > MAX) return toast('20MBまで送れます');
+  const kind = file.type.split('/')[0];
+  const ext = (file.name.match(/\.([a-z0-9]{1,8})$/i)?.[1] || 'bin').toLowerCase();
+  const path = `${room}/${crypto.randomUUID()}.${ext}`;
+  const bucket = db.storage.from('chat');
+  const {error} = await bucket.upload(path, file, {contentType:file.type || 'application/octet-stream'});
+  if(error) return toast('送信できませんでした');
+  try{ await post(draft(['image','video','audio'].includes(kind) ? kind : 'file', path, {name:file.name})); }
+  catch{ bucket.remove([path]); toast('送信できませんでした'); }
+}
+async function destroy(msg){
+  const {error} = await db.from('messages').delete().eq('id', msg.id);
+  if(error) return toast('削除できませんでした');
+  remove(msg.id); emit('delete', {id:msg.id});
+  if(msg.type !== 'text') db.storage.from('chat').remove([msg.body]);
+}
+
+/* ===== ファイル表示 ===== */
+function view(node){ viewer.querySelector('div').replaceChildren(node); viewer.showModal(); }
+async function openFile(msg){
+  try{
+    const res = await fetch(fileURL(msg));
+    if(!res.ok) throw 0;
+    const isHtml = /\.html?$/i.test(msg.name);
+    if(isHtml || /\.(txt|md|csv|json|js|css|py|log)$/i.test(msg.name)){
+      const el = document.createElement(isHtml ? 'iframe' : 'pre'), source = await res.text();
+      if(isHtml){ el.sandbox = 'allow-scripts'; el.srcdoc = source; }else el.textContent = source;
+      return view(el);
+    }
+    const href = URL.createObjectURL(await res.blob());
+    Object.assign(document.createElement('a'), {href, download:msg.name}).click();
+    setTimeout(() => URL.revokeObjectURL(href), 10000);
+  }catch{ toast('開けませんでした'); }
+}
+$('#close').onclick = () => viewer.close();
+viewer.onclose = () => { viewer.querySelector('div').replaceChildren(); flushRead(); };
+
+/* ===== バイブ（受信側） ===== */
+let buzzUntil = 0, buzzTimer = 0;
+function buzz(){
+  buzzUntil = Math.max(buzzUntil, Date.now()) + 3000;
+  if(!buzzTimer) shake();
+}
+function shake(){
+  const left = buzzUntil - Date.now();
+  if(left <= 0){ buzzTimer = 0; document.body.classList.remove('buzz'); return; }
+  const span = Math.min(left, 9000);
+  navigator.vibrate?.(span);
+  document.body.classList.add('buzz');
+  buzzTimer = setTimeout(shake, span);
+}
+
+/* ===== 長押しメニュー ===== */
+const closeMenu = () => menu.matches(':popover-open') && menu.hidePopover();
+function openMenu({msg, bubble}){
+  const mine = msg.sender === me;
+  closeMenu();
+  if(msg.pending || (!mine && msg.type !== 'text')) return;
+  target = msg;
+  $('#del').hidden = !mine; $('#copy').hidden = msg.type !== 'text';
+  navigator.vibrate?.(15);
+  menu.showPopover();
+  const r = bubble.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  let x = mine ? r.left - w - 8 : r.right + 8, y = r.top + (r.height - h) / 2, origin = mine ? 'right center' : 'left center';
+  if(x < 8 || x + w > innerWidth - 8){
+    x = Math.max(8, Math.min(mine ? r.right - w : r.left, innerWidth - w - 8));
+    y = Math.max(8, r.top - h - 6);
+    origin = mine ? 'right bottom' : 'left bottom';
+  }
+  Object.assign(menu.style, {left:x+'px', top:y+'px', transformOrigin:origin});
+}
+function longPress(item){
+  const b = item.bubble;
+  let timer, x, y;
+  const cancel = () => clearTimeout(timer);
+  b.onpointerdown = e => { x = e.clientX; y = e.clientY; timer = setTimeout(() => openMenu(item), 350); };
+  b.onpointermove = e => { if(Math.hypot(e.clientX-x, e.clientY-y) > 10) cancel(); };
+  b.onpointerup = b.onpointercancel = cancel;
+  b.oncontextmenu = e => e.preventDefault();
+}
+list.addEventListener('scroll', closeMenu, {passive:true});
+$('#copy').onclick = () => { closeMenu(); navigator.clipboard?.writeText(target.body); };
+$('#del').onclick = () => { closeMenu(); destroy(target); };
+
+/* ===== ＋パネル ===== */
+let plusTurn = () => {}, sent = 0, countTimer, theme = +load('theme') || 0;
+const applyTheme = () => document.documentElement.dataset.theme = theme;
+function toggleSheet(open){
+  if(sheet.classList.contains('open') === open) return;
+  sheet.classList.toggle('open', open); plus.classList.toggle('open', open);
+  plusTurn(open);
+}
+function pickFile(accept, capture){
+  const f = $('#file');
+  f.accept = accept; capture ? f.setAttribute('capture', capture) : f.removeAttribute('capture');
+  f.click();
+}
+const commands = {
+  buzz(){
+    if(state !== 'viewing') return toast('相手は画面を見ていません');
+    emit('buzz', {from:me});
+    $('#count').textContent = '×' + ++sent;
+    clearTimeout(countTimer);
+    countTimer = setTimeout(() => { sent = 0; $('#count').textContent = ''; }, 2000);
+  },
+  file(){ pickFile(''); },
+  camera(){ pickFile('image/*', 'environment'); },
+  theme(){ theme = (theme + 1) % 3; save('theme', theme); applyTheme(); }
+};
+sheet.onclick = e => {
+  const b = e.target.closest('button');
+  if(!b) return;
+  if(b.dataset.cmd !== 'buzz') toggleSheet(false); // バイブは連打できる
+  commands[b.dataset.cmd]();
+};
+plus.onclick = () => toggleSheet(!sheet.classList.contains('open'));
+plus.onpointerdown = $('#send').onpointerdown = e => e.preventDefault(); // キーボードを閉じない
+addEventListener('pointerdown', e => {
+  if(!sheet.contains(e.target) && !plus.contains(e.target)) toggleSheet(false);
+  if(!menu.contains(e.target)) closeMenu();
+}, true);
+
+/* ===== 入力 ===== */
+$('#send').onclick = sendText;
+text.oninput = () => { grow(); leak(); sendTyping(); };
+text.onkeydown = e => {
+  if(e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches){ e.preventDefault(); sendText(); }
+};
+$('#file').onchange = e => { sendFile(e.target.files[0]); e.target.value = ''; };
+addEventListener('paste', e => [...e.clipboardData.files].forEach(sendFile));
+
+/* ===== 相手の状態を表す液体オーブ ===== */
+function orb(){
+  const canvas = $('#orb'), gl = canvas.getContext('webgl', {premultipliedAlpha:false});
+  if(!gl) return canvas.classList.add('flat');
+  const program = gl.createProgram();
+  [[gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}'],
+   [gl.FRAGMENT_SHADER, `precision mediump float;varying vec2 v;uniform float t;uniform vec3 a,b,c;
+    void main(){
+      float g=atan(v.y,v.x), r=length(v);
+      float edge=.76+.07*sin(g*3.+t*1.7)+.05*sin(g*5.-t*2.3);
+      vec2 q=v*2.2;
+      for(int i=0;i<3;i++) q+=.55*sin(q.yx*1.5+t+float(i));
+      vec3 col=mix(a,b,.5+.5*sin(q.x));
+      col=mix(col,c,.5+.5*sin(q.y+t*.7));
+      float z=sqrt(max(0.,1.-r*r/(edge*edge)));
+      col*=.65+.5*z;
+      col+=pow(max(0.,1.-length(v-vec2(-.28,.32))*2.),3.)*.8;
+      col+=c*pow(1.-z,3.)*.7;
+      float glow=smoothstep(1.,edge,r)*.35;
+      float body=smoothstep(edge+.03,edge-.03,r);
+      gl_FragColor=vec4(mix(c,col,body),max(body,glow));
+    }`]].forEach(([type, source]) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(program, s);
+  });
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program, gl.LINK_STATUS)) return canvas.classList.add('flat');
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  const p = gl.getAttribLocation(program, 'p');
+  gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+  const u = n => gl.getUniformLocation(program, n), time = u('t');
+  const colors = () => ['a','b','c'].forEach(n => {
+    const hex = getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
+    gl.uniform3fv(u(n), [1,3,5].map(i => parseInt(hex.slice(i, i+2), 16) / 255));
+  });
+  let t = 0, last = 0;
+  colors();
+  new MutationObserver(colors).observe(document.documentElement, {attributeFilter:['data-theme']});
+  (function frame(now){
+    t += Math.min(now - last, 50) / 1000 * (state === 'viewing' ? 1.6 : state === 'online' ? .5 : .1);
+    last = now;
+    gl.uniform1f(time, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    requestAnimationFrame(frame);
+  })(0);
+}
+
+applyTheme(); orb(); start();
+</script>
+
+<script type="module">
+/* ＋ボタンの3D（読み込めない時は通常の＋） */
+try{
+  const T = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js');
+  const renderer = new T.WebGLRenderer({alpha:true, antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(40, 40);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(35, 1, .1, 10), cross = new T.Group();
+  camera.position.z = 4;
+  const mat = new T.MeshStandardMaterial({color:0xffffff, metalness:.3, roughness:.3});
+  cross.add(new T.Mesh(new T.BoxGeometry(1.6, .34, .34), mat), new T.Mesh(new T.BoxGeometry(.34, 1.6, .34), mat));
+  const light = new T.DirectionalLight(0x8be9ff, 2.5); light.position.set(-2, 2, 3);
+  scene.add(cross, light, new T.AmbientLight(0xd9b8ff, 1.6));
+  let p = 0, goal = 0, raf = 0;
+  const draw = () => {
+    p += (goal - p) * .18;
+    if(Math.abs(goal - p) < .002) p = goal;
+    cross.rotation.set(.35 * (1 - p) + Math.sin(p * Math.PI) * .8, .35 * (1 - p), -p * Math.PI * .75);
+    renderer.render(scene, camera);
+    raf = p === goal ? 0 : requestAnimationFrame(draw);
+  };
+  plus.append(renderer.domElement); plus.classList.add('three');
+  plusTurn = open => { goal = open ? 1 : 0; raf ||= requestAnimationFrame(draw); };
+  draw();
+}catch{}
+</script>
+</body>
+</html>
