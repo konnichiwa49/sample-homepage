@@ -56,17 +56,12 @@ main>:first-child{margin-top:auto}
 textarea{flex:1;min-width:0;resize:none;max-height:120px;font:inherit;color:#fff;background:#0003;border:1px solid var(--line);border-radius:22px;padding:9px 14px;outline:0}
 textarea:focus{border-color:var(--a)}
 .leak textarea{border-color:var(--c);animation:aura 1.4s ease-in-out infinite}
-#plus{position:relative;flex-shrink:0;width:44px;height:44px;padding:0;font-size:26px;line-height:1}
-#plus span{display:block;transition:transform .45s var(--ease)}
-#plus.open span{transform:rotate(135deg)}
-#plus canvas{position:absolute;inset:0;margin:auto;width:40px!important;height:40px!important}
-#plus.three span{display:none}
+#plus{flex-shrink:0;width:44px;height:44px;padding:0;display:grid;place-items:center}
+#plus svg{transition:rotate .35s var(--spring)}
+#plus.open{background:#fff;color:#14162b}
+#plus.open svg{rotate:45deg}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #send{background:linear-gradient(135deg,var(--a),var(--b))}
-#sheet{position:absolute;left:0;bottom:calc(100% + 8px);width:216px;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:96px;gap:8px;padding:8px;background:#1c1f36f5;border:1px solid var(--line);border-radius:28px;box-shadow:0 14px 36px #0008;transform-origin:22px calc(100% + 30px);opacity:0;scale:.2;visibility:hidden;transition:opacity .2s,scale .35s var(--spring),visibility .35s}
-#sheet.open{opacity:1;scale:1;visibility:visible}
-#sheet button{border-radius:22px;padding:0;font-size:12px}
-#sheet b{display:block;font-size:28px}
-#count{font-style:normal;margin-left:3px;color:var(--c)}
 #menu{position:fixed;inset:auto;margin:0;padding:4px;color:#fff;background:#23263ff2;border:1px solid var(--line);border-radius:99px;box-shadow:0 10px 30px #0008;opacity:0;scale:.3;transition:opacity .18s,scale .3s var(--spring),display .2s allow-discrete,overlay .2s allow-discrete}
 #menu:popover-open{display:flex;opacity:1;scale:1}
 @starting-style{#menu:popover-open{opacity:0;scale:.3}}
@@ -93,35 +88,6 @@ textarea:focus{border-color:var(--a)}
 @keyframes drift{to{transform:translate(8%,-6%) rotate(24deg)}}
 @keyframes blink{50%{opacity:.15}}
 @keyframes shake{25%{translate:-5px 0}75%{translate:5px 0}}
-#callBtn{flex-shrink:0;width:48px;height:48px;padding:0;font-size:21px;margin-left:auto}
-#callBtn.live{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
-#roomBar{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));translate:-50% -16px;z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;background:#1c1f36e8;border:1px solid var(--line);border-radius:30px;padding:16px 22px 14px;box-shadow:0 18px 44px #000a,0 0 34px -8px var(--a);backdrop-filter:blur(20px) saturate(1.4);opacity:0;scale:.9;transition:opacity .3s var(--ease),scale .45s var(--spring),translate .45s var(--spring);white-space:nowrap}
-#roomBar.mini{display:none!important}
-#callCtl{display:none;gap:6px;margin-left:auto}
-body.incall #callCtl{display:flex}
-body.incall #callBtn{display:none}
-#callCtl button{width:44px;height:44px;padding:0;font-size:18px;flex-shrink:0}
-#leaveBtn2{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
-#muteBtn2.muted{background:linear-gradient(135deg,#f59e0b,#f43f5e)}
-body.incall header{border-color:var(--c);box-shadow:0 0 24px -6px var(--c)}
-body.incall header small::before{background:var(--c);box-shadow:0 0 10px var(--c);animation:blink 1.6s ease-in-out infinite}
-#roomBar.show{opacity:1;scale:1;translate:-50% 0}
-#roomBar .orbs{display:flex;align-items:center;gap:14px}
-#roomBar .orb2{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;color:#fff;transition:.5s}
-#roomBar .orb2.me{background:linear-gradient(135deg,var(--a),var(--c));box-shadow:0 0 22px -4px var(--a)}
-#roomBar .orb2.peer{background:linear-gradient(135deg,var(--b),var(--a));filter:grayscale(1);opacity:.35;scale:.85}
-#roomBar.live .orb2.peer{filter:none;opacity:1;scale:1;box-shadow:0 0 22px -4px var(--b);animation:float 3s ease-in-out infinite}
-#roomBar .waves{display:flex;gap:3px;align-items:center;height:18px}
-#roomBar .waves i{width:3px;border-radius:2px;background:var(--c);height:5px;opacity:.35}
-#roomBar.live .waves i{opacity:1;animation:wave 1s ease-in-out infinite}
-#roomBar .waves i:nth-child(2){animation-delay:.12s}#roomBar .waves i:nth-child(3){animation-delay:.24s}
-#roomBar .waves i:nth-child(4){animation-delay:.36s}#roomBar .waves i:nth-child(5){animation-delay:.48s}
-@keyframes wave{50%{height:17px}}
-#roomBar b{font-size:14px}
-#roomBar small{font-size:11.5px;opacity:.7}
-#roomBar .btns{display:flex;gap:8px;margin-top:2px}
-#leaveBtn{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
-#muteBtn.muted{background:linear-gradient(135deg,#f59e0b,#f43f5e)}
 #peer{cursor:pointer}
 #peer b::after{content:" ▾";font-size:11px;opacity:.55}
 #account{width:min(88vw,340px);margin:auto;padding:22px;color:#fff;border:1px solid var(--line);border-radius:30px;background:#1c1f36f5;box-shadow:0 24px 60px #000b;backdrop-filter:blur(22px)}
@@ -132,13 +98,50 @@ body.incall header small::before{background:var(--c);box-shadow:0 0 10px var(--c
 #account button{width:100%;padding:12px}
 #logoutBtn{background:linear-gradient(135deg,#f43f5e,#e06bd0)}
 #account .note{font-size:11px;opacity:.55;margin:12px 0 0}
-#sheet{width:324px}
-#sheet .wide{grid-column:1/-1}
-#stamps{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-#stamps button{border-radius:16px;padding:7px 0;font-size:21px;line-height:1.2}
-#stamps button.sel{border-color:var(--c);background:#38bdf833;scale:1.12}
-#stampSend{grid-column:1/-1;border-radius:20px;padding:11px;font-size:14px;background:linear-gradient(135deg,var(--a),var(--b));opacity:.45}
-#stampSend.ready{opacity:1}
+header{min-height:66px}
+#peer{flex:1;min-width:0}
+#status{white-space:nowrap;overflow:hidden}
+#callBtn,#callCtl button{flex-shrink:0;height:48px;border-radius:18px;font-size:13px;font-weight:700}
+#callBtn{display:flex;align-items:center;gap:6px;padding:0 16px;background:#fff;color:#14162b;border:0}
+#callBtn.join{background:#34d399;animation:blink 1.6s ease-in-out infinite}
+#callCtl{display:none;gap:6px}
+#callCtl button{width:56px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;line-height:1.2}
+#callCtl svg{width:20px;height:20px}
+#leaveBtn2{background:#f43f5e;border-color:#f43f5e}
+#muteBtn2.muted{background:#fbbf24;color:#14162b}
+.inroom #callCtl{display:flex}
+.inroom #callBtn{display:none}
+.inroom header{border-color:var(--c)}
+.incall header{box-shadow:0 0 26px -6px var(--c)}
+.inroom header small::before{background:var(--c);box-shadow:0 0 10px var(--c);animation:blink 1.6s ease-in-out infinite}
+#sheet{position:absolute;left:0;right:0;bottom:calc(100% + 8px);max-height:62dvh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:#14162bf7;border:1px solid var(--line);border-radius:30px;box-shadow:0 -10px 40px #0009;opacity:0;translate:0 24px;visibility:hidden;transition:opacity .2s,translate .35s var(--spring),visibility .35s}
+#sheet.open{opacity:1;translate:0 0;visibility:visible}
+#sheet>div{flex-shrink:0}
+.bento{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:72px 72px;gap:8px}
+.tile{position:relative;overflow:hidden;border:0;border-radius:22px;text-align:left;font-weight:700;display:flex;align-items:center;gap:10px;padding:0 16px}
+.tile svg{width:30px;height:30px}
+.cam{grid-row:span 2;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:16px;font-size:17px;background:linear-gradient(145deg,var(--c),var(--a) 70%)}
+.cam svg{width:54px;height:54px;position:absolute;top:18px;right:16px;stroke-width:1.4}
+.doc{background:#f4f1ff;color:#2a2360}
+.shake{background:var(--b)}
+#count{margin-left:auto;font-style:normal}
+.faces{background:var(--glass);border-radius:22px;padding:6px}
+#stamps{display:grid;grid-auto-flow:column;grid-template-rows:44px 44px;grid-auto-columns:calc((100% - 0px)/7);overflow-x:auto}
+#stamps button{background:none;border:0;padding:0;font-size:25px;border-radius:14px}
+#stamps button.sel{background:#ffffff30}
+#pickBar{display:none;gap:6px;margin-top:6px}
+#pickBar.ready{display:flex}
+#stampClear{font-size:13px}
+#stampSend{flex:1;border:0;background:#fff;color:#14162b;font-weight:700;font-size:20px}
+.dock{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}
+.dock>*{height:58px;border-radius:20px;background:var(--glass);display:flex;align-items:center;justify-content:center}
+.dock>button{flex-direction:column;border:0;padding:0;font-size:11px;gap:2px}
+.dock svg{width:21px;height:21px}
+.swatch{gap:10px}
+.swatch button{width:28px;height:28px;padding:0;border:2px solid #fff3;background:linear-gradient(135deg,#7c6cff 50%,#e06bd0 50%)}
+.swatch [data-v="1"]{background:linear-gradient(135deg,#0ea47a 50%,#2fb4dc 50%)}
+.swatch [data-v="2"]{background:linear-gradient(135deg,#f4577a 50%,#ff9d57 50%)}
+:root:not([data-theme]) .swatch [data-v="0"],[data-theme="0"] .swatch [data-v="0"],[data-theme="1"] .swatch [data-v="1"],[data-theme="2"] .swatch [data-v="2"]{border-color:#fff;scale:1.15}
 .bubble.big{font-size:64px;line-height:1.25;padding:14px 22px;letter-spacing:4px}
 .bubble.big .ch{animation:jelly .7s var(--spring) backwards}
 @media(prefers-reduced-motion:reduce){*,body::before{animation:none!important;transition:none!important}}
@@ -148,28 +151,26 @@ body.incall header small::before{background:var(--c);box-shadow:0 0 10px var(--c
 <header>
   <canvas id="orb" width="168" height="168"></canvas>
   <div id="peer"><b>相手</b><small id="status">接続中</small></div>
-  <div id="callCtl"><button id="muteBtn2" aria-label="ミュート">🎙</button><button id="leaveBtn2" aria-label="部屋を出る">🚪</button></div>
-  <button id="callBtn" aria-label="通話の部屋">🎙</button>
+  <div id="callCtl"><button id="muteBtn2"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>ミュート</span></button><button id="leaveBtn2"><svg viewBox="0 0 24 24"><path d="M14 4H6v16h8M10 12h11m-4-4 4 4-4 4"/></svg><span>退室</span></button></div>
+  <button id="callBtn"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>入室</span></button>
 </header>
-<div id="roomBar" hidden>
-  <div class="orbs"><div class="orb2 me" id="orbMe">A</div><div class="waves"><i></i><i></i><i></i><i></i><i></i></div><div class="orb2 peer" id="orbPeer">B</div></div>
-  <b id="roomText">通話の部屋</b><small id="roomSub"></small>
-  <div class="btns"><button id="muteBtn">🎙 ミュート</button><button id="leaveBtn">部屋を出る</button></div>
-</div>
 <audio id="remoteAudio" autoplay></audio>
 <main id="list"><div class="row" id="typing" hidden><div class="bubble"></div><div class="meta">👁</div></div></main>
 <footer>
   <div id="sheet">
-    <button data-cmd="buzz"><b>📳</b>バイブ<i id="count"></i></button>
-    <button data-cmd="file"><b>📎</b>ファイル</button>
-    <button data-cmd="theme"><b>🎨</b>背景</button>
-    <button data-cmd="camera"><b>📷</b>カメラ</button>
-    <button data-cmd="install"><b>📲</b>アプリ追加</button>
-    <button data-cmd="notify"><b>🔔</b>通知</button>
-    <div id="stamps"></div>
-    <button id="stampSend">顔文字を送る（最大3つ）</button>
+    <div class="bento">
+      <button class="tile cam" data-cmd="camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>カメラ</button>
+      <button class="tile doc" data-cmd="file"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h4"/></svg>ファイル</button>
+      <button class="tile shake" data-cmd="buzz"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 9v6M20 9v6"/></svg>バイブ<i id="count"></i></button>
+    </div>
+    <div class="faces"><div id="stamps"></div><div id="pickBar"><button id="stampClear">取消</button><button id="stampSend"></button></div></div>
+    <div class="dock">
+      <div class="swatch"><button data-cmd="theme" data-v="0" aria-label="紫"></button><button data-cmd="theme" data-v="1" aria-label="緑"></button><button data-cmd="theme" data-v="2" aria-label="赤"></button></div>
+      <button data-cmd="notify"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>通知</button>
+      <button data-cmd="install"><svg viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/></svg>アプリ追加</button>
+    </div>
   </div>
-  <button id="plus" aria-label="メニュー"><span>＋</span></button>
+  <button id="plus" aria-label="メニュー"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <textarea id="text" rows="1" placeholder="メッセージ"></textarea>
   <button id="send">送信</button>
 </footer>
@@ -278,9 +279,9 @@ async function syncStatus(){
   showStatus(); leak();
 }
 function showStatus(){
-  if(connected) return; // 通話中はヘッダーに通話時間を表示
   document.body.classList.remove('viewing','online','offline');
   document.body.classList.add(state);
+  if(inRoom) return; // 入室中はヘッダーに通話状況を表示
   const m = Math.floor((Date.now() - lastSeen) / 60000);
   $('#status').textContent =
     state === 'viewing' ? 'ログイン中・画面を見ています' : state === 'online' ? 'ログイン中' :
@@ -587,12 +588,11 @@ $('#copy').onclick = () => { closeMenu(); navigator.clipboard?.writeText(target.
 $('#del').onclick = () => { closeMenu(); destroy(target); };
 
 /* ===== ＋パネル ===== */
-let plusTurn = () => {}, sent = 0, countTimer, theme = +load('theme') || 0;
+let sent = 0, countTimer, theme = +load('theme') || 0;
 const applyTheme = () => document.documentElement.dataset.theme = theme;
 function toggleSheet(open){
   if(sheet.classList.contains('open') === open) return;
   sheet.classList.toggle('open', open); plus.classList.toggle('open', open);
-  plusTurn(open);
 }
 function pickFile(accept, capture){
   const f = $('#file');
@@ -609,16 +609,16 @@ const commands = {
   },
   file(){ pickFile(''); },
   camera(){ pickFile('image/*', 'environment'); },
-  theme(){ theme = (theme + 1) % 3; save('theme', theme); applyTheme(); }
+  theme(b){ theme = +b.dataset.v; save('theme', theme); applyTheme(); }
 };
 sheet.onclick = e => {
-  const b = e.target.closest('button');
+  const b = e.target.closest('button[data-cmd]');
   if(!b) return;
-  if(b.dataset.cmd !== 'buzz') toggleSheet(false); // バイブは連打できる
-  commands[b.dataset.cmd]();
+  if(!['buzz','theme'].includes(b.dataset.cmd)) toggleSheet(false); // バイブと背景は開いたまま
+  commands[b.dataset.cmd](b);
 };
 plus.onclick = () => toggleSheet(!sheet.classList.contains('open'));
-plus.onpointerdown = $('#send').onpointerdown = e => e.preventDefault(); // キーボードを閉じない
+sheet.onpointerdown = plus.onpointerdown = $('#send').onpointerdown = e => e.preventDefault(); // キーボードを閉じない
 addEventListener('pointerdown', e => {
   if(!sheet.contains(e.target) && !plus.contains(e.target)) toggleSheet(false);
   if(!menu.contains(e.target)) closeMenu();
@@ -635,46 +635,37 @@ addEventListener('paste', e => [...e.clipboardData.files].forEach(sendFile));
 
 
 /* ===== 通話の部屋（入って待つと、相手が入った瞬間につながる） ===== */
-const callBtn = $('#callBtn'), roomBar = $('#roomBar'), roomText = $('#roomText'), roomSub = $('#roomSub'),
-      muteBtn = $('#muteBtn'), leaveBtn = $('#leaveBtn'), remoteAudio = $('#remoteAudio');
+const callBtn = $('#callBtn'), muteBtn = $('#muteBtn2'), remoteAudio = $('#remoteAudio');
 let pc = null, localStream = null, inRoom = false, peerInRoom = false, connected = false,
     roomStart = 0, clockTimer = 0, retryTimer = 0, muted = false;
 const ICE = {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
 const iAmCaller = () => me === 'a'; // Aが発信側、Bが応答側で固定（同時入室でも衝突しない）
 
 function roomUI(){
-  roomBar.hidden = !inRoom;
-  requestAnimationFrame(() => roomBar.classList.toggle('show', inRoom));
-  roomBar.classList.toggle('live', connected);
-  roomBar.classList.toggle('mini', connected); // 通話中は小さなピルに畳む
-  document.body.classList.toggle('incall', connected);
-  callBtn.classList.toggle('live', inRoom);
-  callBtn.textContent = inRoom ? '🚪' : '🎙';
-  $('#orbMe').textContent = me?.toUpperCase() || '';
-  $('#orbPeer').textContent = peer?.toUpperCase() || '';
-  if(connected){
-    const sec = Math.floor((Date.now() - roomStart) / 1000);
-    const t = Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0');
-    roomText.textContent = '🎙 ' + t + (muted ? ' 🔇' : '');
-    $('#status').textContent = 'ふたりで通話中 ' + t + (muted ? '（ミュート中）' : '');
-  }else{
-    showStatus();
-    if(!inRoom) return;
-    if(peerInRoom){
-      roomText.textContent = '相手が入りました';
-      roomSub.textContent = 'つないでいます…';
-    }else{
-      roomText.textContent = '通話の部屋で待っています';
-      roomSub.textContent = state === 'offline' ? '相手はまだログインしていません' : '相手が🎙を押すと、そのまま話せます';
-    }
-  }
+  const cls = document.body.classList;
+  cls.toggle('inroom', inRoom);
+  cls.toggle('incall', connected);
+  callBtn.classList.toggle('join', peerInRoom);
+  callBtn.querySelector('span').textContent = peerInRoom ? '参加' : '入室';
+  if(!inRoom) return channel && showStatus();
+  const sec = Math.floor((Date.now() - roomStart) / 1000);
+  $('#status').textContent = connected
+    ? '通話中 ' + Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0')
+    : peerInRoom ? 'つないでいます…' : '相手を待っています';
+}
+function setMute(on){
+  muted = on;
+  localStream?.getAudioTracks().forEach(t => t.enabled = !on);
+  muteBtn.classList.toggle('muted', on);
+  muteBtn.querySelector('span').textContent = on ? '解除' : 'ミュート';
 }
 async function enterRoom(){
   if(!channel) return toast('接続設定が必要です');
   try{
     localStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
   }catch{ return toast('マイクが使えませんでした'); }
-  inRoom = true; muted = false; muteBtn.classList.remove('muted'); muteBtn.textContent = '🎙 ミュート';
+  inRoom = true; setMute(false);
+  startKeepAlive();
   roomUI();
   emit('call', {from:me, kind:'enter'});
   clearInterval(retryTimer);
@@ -687,6 +678,7 @@ function leaveRoom(silent){
   if(!inRoom) return;
   if(!silent) emit('call', {from:me, kind:'leave'});
   inRoom = false; connected = false;
+  stopKeepAlive();
   clearInterval(retryTimer); clearInterval(clockTimer);
   pc?.close(); pc = null;
   localStream?.getTracks().forEach(t => t.stop()); localStream = null;
@@ -728,8 +720,9 @@ async function onCallSignal(p){
   if(p.kind === 'enter'){
     const was = peerInRoom;
     peerInRoom = true;
-    if(inRoom){ if(!was) navigator.vibrate?.([80,60,80]); connect(); roomUI(); }
-    else if(!was) toast('相手が通話の部屋で待っています 🎙');
+    if(inRoom){ if(!was) navigator.vibrate?.([80,60,80]); connect(); }
+    else if(!was) toast('相手が通話の部屋で待っています');
+    roomUI();
   }
   else if(p.kind === 'leave'){
     peerInRoom = false;
@@ -750,21 +743,9 @@ async function onCallSignal(p){
     try{ await pc.addIceCandidate(p.candidate); }catch{}
   }
 }
-callBtn.onclick = () => inRoom ? leaveRoom() : enterRoom();
-roomBar.onclick = e => { if(e.target === roomBar || e.target.closest('.orbs')) roomBar.classList.add('mini'); };
-leaveBtn.onclick = () => leaveRoom();
+callBtn.onclick = enterRoom;
 $('#leaveBtn2').onclick = () => leaveRoom();
-$('#muteBtn2').onclick = () => muteBtn.onclick();
-muteBtn.onclick = () => {
-  muted = !muted;
-  localStream?.getAudioTracks().forEach(t => t.enabled = !muted);
-  muteBtn.classList.toggle('muted', muted);
-  muteBtn.textContent = muted ? '🔇 ミュート中' : '🎙 ミュート';
-  const m2 = $('#muteBtn2');
-  m2.classList.toggle('muted', muted);
-  m2.textContent = muted ? '🔇' : '🎙';
-  roomUI();
-};
+muteBtn.onclick = () => setMute(!muted);
 addEventListener('pagehide', () => leaveRoom());
 
 
@@ -772,6 +753,11 @@ addEventListener('pagehide', () => leaveRoom());
 const STAMPS = ['😊','😆','🥰','😍','😘','🥺','😢','😭','😱','😴','🤔','😎','🥳','😇','🙏','👍','👏','🫶','❤️','💕','✨','🎉','🔥','💯','🌙','⭐','🍰','☕','🐱','🐶'];
 let picked = [];
 const stampsBox = $('#stamps'), stampSend = $('#stampSend');
+function showPicked(){
+  stampSend.textContent = picked.join('') + '　送る';
+  $('#pickBar').classList.toggle('ready', !!picked.length);
+}
+$('#stampClear').onclick = () => { picked = []; showPicked(); };
 STAMPS.forEach(e => {
   const b = document.createElement('button');
   b.textContent = e; b.type = 'button';
@@ -780,22 +766,88 @@ STAMPS.forEach(e => {
     picked.push(e);
     b.classList.add('sel');
     setTimeout(() => b.classList.remove('sel'), 350);
-    stampSend.textContent = picked.join('') + ' を送る';
-    stampSend.classList.add('ready');
+    showPicked();
+    $('#pickBar').scrollIntoView({block:'nearest'});
     navigator.vibrate?.(12);
   };
   stampsBox.append(b);
 });
 stampSend.onclick = async () => {
-  if(!picked.length) return toast('顔文字を選んでください');
+  if(!picked.length) return;
   const body = picked.join('');
-  picked = []; stampSend.textContent = '顔文字を送る（最大3つ）'; stampSend.classList.remove('ready');
+  picked = []; showPicked();
   toggleSheet(false);
   const msg = draft('text', body, {pending:true});
   add(msg);
   try{ await post(msg); }
   catch{ remove(msg.id); toast('送信できませんでした'); }
 };
+
+
+/* ===== 通話をバックグラウンドで切れにくくする =====
+   微量の音を流し続けて「再生中」にし、Wake Lockで画面消灯も防ぐ。
+   権限は使えるものを全部取りに行く（マイク/通知/画面消灯防止/常時表示）。 */
+let keepCtx = null, keepOsc = null, keepGain = null, wakeLock = null, keepAudioEl = null;
+async function startKeepAlive(){
+  // 1) 微量の音（ほぼ無音の低周波）を流し続ける
+  try{
+    keepCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    await keepCtx.resume();
+    if(!keepOsc){
+      keepOsc = keepCtx.createOscillator();
+      keepGain = keepCtx.createGain();
+      keepOsc.type = 'sine'; keepOsc.frequency.value = 30; // 聞こえない低さ
+      keepGain.gain.value = 0.0001;                        // すごい微量
+      keepOsc.connect(keepGain).connect(keepCtx.destination);
+      keepOsc.start();
+    }
+  }catch{}
+  // 2) 無音ループの<audio>も併用（メディア再生として扱わせる）
+  try{
+    if(!keepAudioEl){
+      keepAudioEl = document.createElement('audio');
+      keepAudioEl.loop = true; keepAudioEl.volume = 0.001;
+      // 1秒の無音WAVをその場で生成
+      const rate = 8000, buf = new Int16Array(rate);
+      const wav = new Blob([(() => {
+        const b = new ArrayBuffer(44 + buf.length * 2), v = new DataView(b);
+        const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+        str(0,'RIFF'); v.setUint32(4, 36 + buf.length * 2, true); str(8,'WAVEfmt ');
+        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+        v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+        str(36,'data'); v.setUint32(40, buf.length * 2, true);
+        return b;
+      })()], {type:'audio/wav'});
+      keepAudioEl.src = URL.createObjectURL(wav);
+    }
+    await keepAudioEl.play();
+  }catch{}
+  // 3) 画面を消さない（Wake Lock）
+  try{ wakeLock = await navigator.wakeLock?.request('screen'); }catch{}
+  // 4) 通知欄・ロック画面に「通話中」を出す（メディアセッション）
+  try{
+    if('mediaSession' in navigator){
+      navigator.mediaSession.metadata = new MediaMetadata({title:'ふたりで通話中', artist:'ふたりのチャット'});
+      navigator.mediaSession.playbackState = 'playing';
+      navigator.mediaSession.setActionHandler('pause', () => {});
+      navigator.mediaSession.setActionHandler('stop', () => leaveRoom());
+    }
+  }catch{}
+  // 5) 通知権限もついでに（未許可なら）
+  try{ if(Notification.permission === 'default') Notification.requestPermission(); }catch{}
+}
+function stopKeepAlive(){
+  try{ keepOsc?.stop(); }catch{}
+  keepOsc = null;
+  try{ keepAudioEl?.pause(); }catch{}
+  try{ wakeLock?.release(); }catch{}
+  wakeLock = null;
+  try{ if('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none'; }catch{}
+}
+document.addEventListener('visibilitychange', () => {
+  if(inRoom && !document.hidden) startKeepAlive(); // 戻ってきたら取り直す
+});
 
 /* ===== PWA ===== */
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -875,32 +927,6 @@ function orb(){
 }
 
 applyTheme(); orb(); start();
-</script>
-
-<script type="module">
-/* ＋ボタンの3D（読み込めない時は通常の＋） */
-try{
-  const T = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js');
-  const renderer = new T.WebGLRenderer({alpha:true, antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(40, 40);
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(35, 1, .1, 10), cross = new T.Group();
-  camera.position.z = 4;
-  const mat = new T.MeshStandardMaterial({color:0xffffff, metalness:.3, roughness:.3});
-  cross.add(new T.Mesh(new T.BoxGeometry(1.6, .34, .34), mat), new T.Mesh(new T.BoxGeometry(.34, 1.6, .34), mat));
-  const light = new T.DirectionalLight(0x8be9ff, 2.5); light.position.set(-2, 2, 3);
-  scene.add(cross, light, new T.AmbientLight(0xd9b8ff, 1.6));
-  let p = 0, goal = 0, raf = 0;
-  const draw = () => {
-    p += (goal - p) * .18;
-    if(Math.abs(goal - p) < .002) p = goal;
-    cross.rotation.set(.35 * (1 - p) + Math.sin(p * Math.PI) * .8, .35 * (1 - p), -p * Math.PI * .75);
-    renderer.render(scene, camera);
-    raf = p === goal ? 0 : requestAnimationFrame(draw);
-  };
-  plus.append(renderer.domElement); plus.classList.add('three');
-  plusTurn = open => { goal = open ? 1 : 0; raf ||= requestAnimationFrame(draw); };
-  draw();
-}catch{}
 </script>
 </body>
 </html>
